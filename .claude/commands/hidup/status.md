@@ -4,7 +4,7 @@ description: Menampilkan status proyek - tahap berjalan, gerbang, temuan terbuka
 
 # /hidup:status
 
-Panggil `delivery-pm` untuk membaca `CLAUDE.md`, `docs/00-status.md`, `docs/00-registry.md`, `docs/review/`, dan `docs/risiko/`, lalu laporkan dalam satu halaman:
+Panggil `delivery-pm` (`MODE: REVIEW`) untuk membaca `CLAUDE.md`, `docs/00-status.md`, `docs/00-registry.md`, `docs/review/`, dan `docs/risiko/`, lalu laporkan dalam satu halaman:
 
 1. Tahap yang sedang berjalan dan gerbang terakhir yang disetujui.
 2. Dokumen wajib gerbang berikutnya: sudah ada, masih draf, atau belum ada.

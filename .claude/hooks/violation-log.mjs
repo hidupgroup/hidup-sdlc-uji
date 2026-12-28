@@ -7,7 +7,7 @@ const MAX_FILES_SHOWN = 50;
 const DECISION = 'Keputusan Pemilik proyek';
 const HEADER = `# Catatan Pelanggaran Akses
 
-Ditulis otomatis oleh plugin \`hidup\`: hook \`change-watch.mjs\` mencatat perubahan yang terdeteksi dan skill yang tidak cocok dengan transkrip atau dengan daftar wajib peran, dan \`periksa-gabung.mjs\` mencatat penggabungan yang ditolak. Hanya sesi utama yang boleh mengubah file ini, untuk mencatat keputusan Pemilik proyek pada baris "${DECISION}".
+Ditulis otomatis oleh plugin \`hidup\`: hook \`change-watch.mjs\` mencatat perubahan yang terdeteksi dan skill yang tidak cocok dengan transkrip atau dengan daftar wajib peran, \`periksa-gabung.mjs\` mencatat penggabungan yang ditolak, dan \`config-guard.mjs\` mencatat pengaturan yang berubah selama sesi berjalan. Hanya sesi utama yang boleh mengubah file ini, untuk mencatat keputusan Pemilik proyek pada baris "${DECISION}".
 `;
 
 const forTable = (text) => String(text).replace(/[\r\n]+/g, ' ').replace(/`/g, "'").replace(/\|/g, '\\|');

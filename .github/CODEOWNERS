@@ -1,5 +1,7 @@
-# Changes to these files need the approval of hidupgroup, a person's account that is not connected to Claude.
+# Every file needs the approval of hidupgroup, so an approval by the account of the agents (denyartech) is never enough.
+# The last matching line decides. The lines below keep naming the protected files if the first line is ever changed.
 # The ruleset of main must require a review from code owners; without it this file only suggests reviewers.
+* @hidupgroup
 .claude/ @hidupgroup
 /.github/ @hidupgroup
 CLAUDE.md @hidupgroup

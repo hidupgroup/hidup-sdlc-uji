@@ -4,6 +4,7 @@
     "baseRef": "head"
   },
   "disableSkillShellExecution": true,
+  "disableClaudeAiConnectors": true,
   "hooks": {
     "PreToolUse": [
       {

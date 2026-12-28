@@ -2,14 +2,16 @@
 // Checks every commit of a pull request against the ownership map on main and looks for secrets (CR-002 4.4).
 // GitHub Actions runs this script from main; the pull request is only read as git objects, never executed.
 //
-//   node periksa-pr.mjs                                     (in GitHub Actions, from the event file)
+//   node periksa-pr.mjs [--gitleaks <program>]              (in GitHub Actions, from the event file)
 //   node periksa-pr.mjs --branch <name> [--head <commit>]   (in a session before the push; a warning, not a proof)
 //
 // Exit codes: 0 passed, 1 refused, 2 the check itself failed.
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { MAP_FILE, TEAM_PREFIX, describeAccess, isKnownRole, isSessionFile, maintenanceProblems, openProject, ownershipProblems, parseMap, readMap } from '../hooks/access-rules.mjs';
-import { MAIN_REF, automaticMerge, changedFiles, isAncestor, resolveObject, runGit } from '../hooks/git.mjs';
+import { MAP_FILE, TEAM_PREFIX, describeAccess, isKnownRole, isMaintenanceFile, isSessionFile, linksIn, openProject, ownershipProblems, parseMap, readMap } from '../hooks/access-rules.mjs';
+import { MAIN_REF, REMOTE_MAIN_REF, automaticMerge, blobSizes, changedFiles, isAncestor, readBlob, resolveObject, runGit } from '../hooks/git.mjs';
+import { GRADLE_WRAPPERS, isArchive, isOfficialGradleWrapper, isUnreadable, openGitleaks } from './gitleaks.mjs';
 import { findSecrets, isSecretFile } from './pindai-rahasia.mjs';
 
 const EXIT = { passed: 0, refused: 1, failed: 2 };
@@ -23,7 +25,20 @@ const MERGED_BRANCH = /^Merge (?:(?:remote-tracking )?branch '(?:origin\/)?|pull
 const TRAILER = /^\s*hidup-[\w-]+\s*:/im;
 const DELETED_MODE = '000000';
 const NESTED_REPOSITORY_MODE = '160000';
+// Git LFS keeps the content outside git, where this check cannot read it.
+const LFS_POINTER = /^version https?:\/\/(?:git-lfs\.github\.com|hawser\.github\.com|git-media\.io)\//;
+// The wrapper downloads and starts what this file names, so its address counts as much as the wrapper itself.
+const GRADLE_SETTINGS = 'gradle-wrapper.properties';
+const GRADLE_SOURCE = 'https://services.gradle.org/distributions/';
+const LFS_FILTER = /^(?!\s*#).*\sfilter=lfs(?:\s|$)/m;
 const MAX_PROBLEMS = 100;
+// Limits with a clear message, so that a large pull request is refused instead of running into the time limit.
+const MAX_COMMITS = 500;
+const MAX_FILES = 5000;
+const MAX_FILE_MEGABYTES = 10;
+const MAX_TOTAL_MEGABYTES = 200;
+const MEGABYTE = 1024 * 1024;
+const IN_STAGES = 'Kirim hasilnya bertahap menurut alur agent Bagian G2.';
 const SESSION = 'sesi utama';
 
 class Refusal extends Error {}
@@ -35,12 +50,20 @@ const short = (commit) => commit.slice(0, 10);
 const list = (root, ...args) => runGit(root, ['rev-list', ...args]).split('\n').filter(Boolean);
 
 function readRequest() {
-  const { values } = parseArgs({ options: { branch: { type: 'string' }, head: { type: 'string', default: 'HEAD' } } });
-  if (values.branch !== undefined) return { branch: values.branch, head: values.head, inSession: true };
+  const { values } = parseArgs({ options: { branch: { type: 'string' }, head: { type: 'string', default: 'HEAD' }, gitleaks: { type: 'string' } } });
+  const { gitleaks } = values;
+  if (values.branch !== undefined) return { branch: values.branch, head: values.head, gitleaks, inSession: true };
   const { action, sender, repository, pull_request: { head, user } } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   if (head.repo?.full_name !== repository.full_name) refuse('Pull request dari fork tidak diterima. Kirim branch ke repositori ini.');
   if (!/^[0-9a-f]{40,64}$/.test(head.sha)) throw new Error('SHA pull request tidak dikenal');
-  return { branch: head.ref, head: head.sha, action, author: user?.login, sender: sender?.login };
+  return { branch: head.ref, head: head.sha, gitleaks, action, author: user?.login, sender: sender?.login };
+}
+
+/** A session can hold an older main than GitHub, and the map and the list of new commits both depend on it. */
+function requireCurrentMain(root) {
+  const update = 'Jalankan "git fetch origin main:main" (di branch main: "git pull --ff-only"), lalu ulangi.';
+  if (resolveObject(root, MAIN_REF) === null) throw new Error(`branch main belum ada di sesi ini. ${update}`);
+  if (resolveObject(root, REMOTE_MAIN_REF) !== null && !isAncestor(root, REMOTE_MAIN_REF, MAIN_REF)) refuse(`Branch main di sesi ini tertinggal dari origin/main. ${update}`);
 }
 
 function readProjectMap(root) {
@@ -138,76 +161,178 @@ function assignRoles(root, map, { project, role }, commits, head) {
   return { roles, problems };
 }
 
-const linkProblems = (special) => (special.length > 0 ? [`tautan simbolik dan repositori bersarang tidak diterima: ${special.join(', ')}`] : []);
+function linkProblems(files) {
+  const links = linksIn(files);
+  return links.length > 0 ? [`tautan simbolik dan repositori bersarang tidak diterima: ${links.join(', ')}`] : [];
+}
 
 function ownershipOf(root, map, role, files) {
   if (role === MAINTENANCE) {
-    const { outside, special } = maintenanceProblems(files);
-    return [
-      ...(outside.length > 0 ? [`branch pemeliharaan/ hanya boleh berisi .claude/, .github/, CLAUDE.md, dan AGENTS.md, bukan: ${outside.join(', ')}`] : []),
-      ...linkProblems(special),
-    ];
+    const outside = files.filter(({ path }) => !isMaintenanceFile(path)).map(({ path }) => path);
+    return outside.length === 0 ? [] : [`branch pemeliharaan/ hanya boleh berisi .claude/, .github/, CLAUDE.md, dan AGENTS.md, bukan: ${outside.join(', ')}`];
   }
   if (role === null) {
     const outside = files.filter(({ path }) => !isSessionFile(map, path)).map(({ path }) => path);
     return outside.length === 0 ? [] : [`file ini bukan laporan review atau catatan ${SESSION}. Hasil kerja peran masuk lewat branch peran dan "git merge --no-ff": ${outside.join(', ')}`];
   }
-  const { outside, special } = ownershipProblems(map, role, files);
+  const { outside } = ownershipProblems(map, role, files);
+  return outside.length === 0 ? [] : [`di luar wewenang peran ini: ${outside.join(', ')}. Yang boleh diubah: ${describeAccess(map, role) || 'tidak ada'}`];
+}
+
+const isStored = ({ mode }) => mode !== DELETED_MODE && mode !== NESTED_REPOSITORY_MODE;
+const isAttributes = (path) => path.split('/').at(-1).toLowerCase() === '.gitattributes';
+
+function contentProblems(path, bytes) {
+  const text = bytes.toString('utf8');
   return [
-    ...(outside.length > 0 ? [`di luar wewenang peran ini: ${outside.join(', ')}. Yang boleh diubah: ${describeAccess(map, role) || 'tidak ada'}`] : []),
-    ...linkProblems(special),
+    ...(LFS_POINTER.test(text) ? [`${path} adalah penunjuk Git LFS. Isinya tidak ada di git dan tidak dapat diperiksa; simpan file aslinya atau letakkan di luar repositori`] : []),
+    ...(isAttributes(path) && LFS_FILTER.test(text) ? [`${path} mengaktifkan Git LFS, yang tidak diterima`] : []),
+    ...findSecrets(text).map(({ rule, line }) => `${rule}: ${path} baris ${line}`),
   ];
 }
 
-function secretsOf(root, files, message) {
-  const stored = files.filter(({ mode }) => mode !== DELETED_MODE && mode !== NESTED_REPOSITORY_MODE);
+const isGradleWrapper = (path) => basename(path) === basename(GRADLE_WRAPPERS[0]);
+
+/** Whether the settings of the Gradle wrapper use the official address and lock what is downloaded. */
+function isOfficialGradleSource(text) {
+  // Escaped letters and continued lines could hide a second address from this simple reading.
+  if (/\\(?:u|\r|\n)/.test(text)) return false;
+  const values = (key) => [...text.matchAll(new RegExp(`^[ \\t\\f]*${key}[ \\t\\f]*[=: \\t\\f][ \\t\\f]*(.*)$`, 'gm'))].map(([, value]) => value.trim().replace(/\\(.)/g, '$1'));
+  const addresses = values('distributionUrl');
+  return addresses.length > 0 && addresses.every((address) => address.startsWith(GRADLE_SOURCE))
+    && values('distributionSha256Sum').some((sum) => /^[0-9a-f]{64}$/i.test(sum));
+}
+
+function archiveProblems(path, bytes) {
+  if (isOfficialGradleWrapper(path, bytes)) return [];
+  if (isGradleWrapper(path) && !GRADLE_WRAPPERS.includes(path)) return [`${path} hanya diterima di ${GRADLE_WRAPPERS.join(' atau ')}`];
+  if (isGradleWrapper(path)) return [`${path} tidak cocok dengan daftar checksum resmi Gradle. Buat ulang dengan rilis stabil Gradle; rilis yang lebih baru daripada daftar itu menunggu pembaruan standar`];
+  return [`${path} adalah arsip, dan isinya tidak dapat diperiksa. Simpan file di dalamnya satu per satu atau letakkan di luar repositori`];
+}
+
+/** Problems in the content of the files and the message; what can be read also goes to Gitleaks. */
+function secretsOf(root, files, commit, { gitleaks, toRead }) {
+  const stored = files.filter(isStored);
+  const problems = stored.flatMap(({ path, id, size }) => {
+    if (size > MAX_FILE_MEGABYTES * MEGABYTE) return [`${path} berukuran ${Math.ceil(size / MEGABYTE)} MB, lebih besar dari batas ${MAX_FILE_MEGABYTES} MB per file`];
+    const bytes = readBlob(root, id);
+    // Other archives are only refused together with Gitleaks: that is part of its conditions (CR-002 K10 G, K11).
+    if (isGradleWrapper(path) || (gitleaks !== null && isArchive(path, bytes))) return archiveProblems(path, bytes);
+    if (isArchive(path, bytes) || isUnreadable(path, bytes)) toRead.unread.add(path);
+    if (basename(path) === GRADLE_SETTINGS && !isOfficialGradleSource(bytes.toString('latin1'))) toRead.gradle.add(path);
+    gitleaks?.add({ commit, path }, path, bytes);
+    return contentProblems(path, bytes);
+  });
+  gitleaks?.add({ commit, path: null }, 'pesan.txt', commit.message);
   return [
     ...stored.filter(({ path }) => isSecretFile(path)).map(({ path }) => `file rahasia tidak boleh di-commit: ${path}`),
-    ...stored.flatMap(({ path, id }) => findSecrets(runGit(root, ['cat-file', 'blob', id])).map(({ rule, line }) => `${rule}: ${path} baris ${line}`)),
-    ...findSecrets(message).map(({ rule }) => `${rule}: di pesan commit`),
+    ...problems,
+    ...findSecrets(commit.message).map(({ rule }) => `${rule}: di pesan commit`),
   ];
 }
 
+const gitleaksProblems = (gitleaks, roles) => (gitleaks?.findings() ?? []).map(({ source: { commit, path }, rule, line }) => ({
+  commit, role: roles.get(commit.id), text: `Gitleaks ${rule}: ${path === null ? 'di pesan commit' : `${path} baris ${line}`}`,
+}));
+
+function naming(reason, paths) {
+  const names = [...paths].sort();
+  if (names.length === 0) return '';
+  return ` ${reason}, periksa sendiri: ${names.slice(0, MAX_PROBLEMS).join(', ')}${names.length > MAX_PROBLEMS ? `, dan ${names.length - MAX_PROBLEMS} lainnya` : ''}.`;
+}
+
+/** Says whether Gitleaks ran, so a workflow that lost the option can be recognized, and what a person has to read. */
+const scannedWith = ({ gitleaks, toRead }) => [
+  gitleaks === null ? 'Gitleaks tidak dijalankan.' : `Gitleaks memindai ${gitleaks.count()} isi.`,
+  naming('Isi file ini tidak terbaca pemindai', toRead.unread),
+  naming('Alamat unduhan Gradle di file ini bukan alamat resmi atau tanpa distributionSha256Sum', toRead.gradle),
+].join('');
+
 /** Problems of one commit. `role` is undefined when the merge that brought the commit in is already refused. */
-function checkCommit(root, map, commit, role) {
+function checkCommit(root, map, commit, role, files, scan) {
   if (commit.parents.length === 0) return ['commit tanpa induk tidak tersambung ke main'];
   if (commit.parents.length > 2) return ['penggabungan lebih dari dua branch sekaligus tidak dapat diperiksa'];
-  const files = ownChanges(root, commit);
   return [
+    ...linkProblems(files),
     ...(role === undefined ? [] : ownershipOf(root, map, role, files)),
     ...(TRAILER.test(commit.message) ? ['baris Hidup-* di pesan commit hanya boleh dibuat pemeriksa'] : []),
-    ...secretsOf(root, files, commit.message),
+    ...secretsOf(root, files, commit, scan),
   ];
+}
+
+/** Reads a commit list only when it is short enough to check. */
+function readCommits(root, target, head, inSession) {
+  const ids = list(root, '--reverse', head, ...knownCommits(root, target, inSession));
+  if (ids.length > MAX_COMMITS) refuse(`Pull request ini berisi ${ids.length} commit, lebih banyak dari batas ${MAX_COMMITS}. ${IN_STAGES}`);
+  return new Map(ids.map((id) => [id, readCommit(root, id)]));
+}
+
+function withSizes(root, files) {
+  const sizes = blobSizes(root, files.filter(isStored).map(({ id }) => id));
+  return files.map((file) => ({ ...file, size: isStored(file) ? sizes.shift() : 0 }));
+}
+
+/** What every commit changed itself. Commits that are refused for their parents have nothing to compare with. */
+function readChanges(root, commits) {
+  const changes = new Map();
+  let count = 0;
+  let bytes = 0;
+  for (const commit of commits.values()) {
+    const files = [1, 2].includes(commit.parents.length) ? ownChanges(root, commit) : [];
+    count += files.length;
+    if (count > MAX_FILES) refuse(`Pull request ini mengubah lebih dari ${MAX_FILES} file, dihitung per commit. ${IN_STAGES}`);
+    const sized = withSizes(root, files);
+    bytes += sized.reduce((sum, { size }) => sum + size, 0);
+    if (bytes > MAX_TOTAL_MEGABYTES * MEGABYTE) refuse(`Isi file di pull request ini lebih dari ${MAX_TOTAL_MEGABYTES} MB, dihitung per commit. ${IN_STAGES}`);
+    changes.set(commit.id, sized);
+  }
+  return changes;
+}
+
+function checkCommits(root, map, commits, changes, roles, scan) {
+  const problems = [...commits.values()].flatMap((commit) => {
+    const role = roles.get(commit.id);
+    return checkCommit(root, map, commit, role, changes.get(commit.id), scan).map((text) => ({ commit, role, text }));
+  });
+  return [...problems, ...gitleaksProblems(scan.gitleaks, roles)];
 }
 
 function run() {
   const { root } = openProject(process.cwd());
   const request = readRequest();
   const { branch, head: name, inSession = false } = request;
+  if (inSession) requireCurrentMain(root);
   const map = readProjectMap(root);
   const target = parseBranch(map, branch);
   if (target.role === MAINTENANCE) requireOwner(map, request);
   const head = resolveObject(root, `${name}^{commit}`);
   if (head === null) throw new Error(`commit ${name} tidak ditemukan`);
 
-  const commits = new Map(list(root, '--reverse', head, ...knownCommits(root, target, inSession)).map((id) => [id, readCommit(root, id)]));
+  const commits = readCommits(root, target, head, inSession);
   const { roles, problems } = assignRoles(root, map, target, commits, head);
   if (roles.size !== commits.size) throw new Error(`${commits.size - roles.size} commit tidak terpetakan ke peran`);
-  for (const commit of commits.values()) {
-    const role = roles.get(commit.id);
-    problems.push(...checkCommit(root, map, commit, role).map((text) => ({ commit, role, text })));
+  const changes = readChanges(root, commits);
+  const gitleaks = request.gitleaks === undefined ? null : openGitleaks(request.gitleaks);
+  const scan = { gitleaks, toRead: { unread: new Set(), gradle: new Set() } };
+  try {
+    problems.push(...checkCommits(root, map, commits, changes, roles, scan));
+  } finally {
+    gitleaks?.close();
   }
   if (problems.length > 0) {
     const lines = problems.slice(0, MAX_PROBLEMS).map(({ commit, role, text }) => `- ${short(commit.id)} (${role ?? SESSION}): ${text}`);
     if (problems.length > MAX_PROBLEMS) lines.push(`- dan ${problems.length - MAX_PROBLEMS} masalah lain`);
     refuse(`${problems.length} masalah di ${commits.size} commit.\n${lines.map(forLog).join('\n')}\nMenghapus isinya di commit berikutnya tidak cukup. Buat ulang branch tanpa commit itu; rahasia yang sudah terkirim dianggap bocor dan harus diganti.`);
   }
+  // Names the version of the map and of this check, so an older result can be recognized.
+  const basis = `main ${short(resolveObject(root, MAIN_REF))}`;
+  const scanned = forLog(scannedWith(scan));
   if (target.role === MAINTENANCE) {
     requireUsableMap(root, head);
     const account = inSession ? ` Akun pembuat pull request baru diperiksa di GitHub dan harus ${map.pemilik}.` : '';
-    return `Lolos: ${commits.size} commit pemeliharaan diperiksa, hanya berisi file terlindungi dan tanpa rahasia yang dikenali.${account}`;
+    return `Lolos: ${commits.size} commit pemeliharaan diperiksa terhadap ${basis}, hanya berisi file terlindungi dan tanpa rahasia yang dikenali. ${scanned}${account}`;
   }
-  return `Lolos: ${commits.size} commit diperiksa terhadap peta di main, tanpa file di luar wewenang dan tanpa rahasia yang dikenali.`;
+  return `Lolos: ${commits.size} commit diperiksa terhadap peta di ${basis}, tanpa file di luar wewenang dan tanpa rahasia yang dikenali. ${scanned}`;
 }
 
 try {

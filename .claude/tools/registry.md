@@ -29,6 +29,16 @@ Persetujuan hanya berlaku untuk versi yang tercantum. Versi atau hash yang berub
 
 **Belum diperiksa.** Plugin `sci-*`, `claude-science`, dan `teach`, serta isi folder `~/.claude/skills/synced`, belum boleh dipakai pada proyek nyata.
 
+## Diajukan setelah Piagam berlaku
+
+| Tools | Sumber | Versi yang diperiksa | Pemakai | Status | Syarat atau alasan | Rincian |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gitleaks | github.com/gitleaks/gitleaks | 8.30.1, `gitleaks_8.30.1_linux_x64.tar.gz`, SHA-256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` | Hanya workflow `pemeriksaan-hidup` | Disetujui dengan syarat oleh Pemilik Standar pada 28 Desember 2026 (CR-002 K11), **belum dipasang** | Uji dengan program asli di `hidup-sdlc-uji`; positif palsu diukur dan jalur pengecualiannya ditetapkan; arsip di pull request ditolak, kecuali `gradle/wrapper/gradle-wrapper.jar` dan `android/gradle/wrapper/gradle-wrapper.jar` (K13) yang SHA-256-nya ada di `tools/gradle-wrapper-sha256.json`, dan pembacaan arsip dimatikan, karena pustaka pengurainya memiliki kerentanan denial of service yang sudah diketahui (CVE-2025-11579, CVE-2025-58058, CVE-2025-61728); jangan memakai `--log-level=trace` | `docs/review/2026-12-28-cr002-k6-notulen.md` |
+
+Rilis Gitleaks dapat diubah penerbitnya dan tag-nya tidak ditandatangani. Pengamannya adalah SHA-256 yang dikunci di `main`. Hasil "Lolos" berarti tidak ada pola yang dikenali, bukan bebas rahasia.
+
+**Daftar checksum Gradle.** `tools/gradle-wrapper-sha256.json` berasal dari `https://services.gradle.org/versions/all` dan hanya memuat rilis stabil. Diambil 28 Desember 2026. Pemeriksaan membaca file itu, bukan internet. Kalau proyek membutuhkan Gradle yang lebih baru, jalankan `node tools/ambil-checksum-gradle.mjs` di `hidup-sdlc`, lalu salurkan dalam rilis plugin. Daftar itu hanya boleh berubah setelah Security & Privacy Engineer memeriksa perbedaannya dan mencatat bukti sumber resminya: alamat, waktu pengambilan, dan setiap checksum baru yang dicocokkan dengan halaman resmi Gradle (CR-002 K12).
+
 ## Kandidat dari Piagam Bagian 2
 
 Nama di bawah adalah kandidat awal dari profil agent. Sebagian besar berasal dari ECC dan perlu dipastikan keberadaannya.

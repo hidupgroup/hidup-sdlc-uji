@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const MAIN_REF = 'refs/heads/main';
+// A session that starts on another branch may only know main under this name.
+export const REMOTE_MAIN_REF = 'refs/remotes/origin/main';
 const WORKTREE_FOLDER = '.claude/worktrees/';
 
 // An agent may have changed the git setup, so no program named there is started,
@@ -13,9 +15,9 @@ const SAFE_ENV = { GIT_NO_REPLACE_OBJECTS: '1', GIT_OPTIONAL_LOCKS: '0', LC_ALL:
 
 export const splitNul = (text) => text.split('\0').filter(Boolean);
 
-export function runGit(folder, args, { env = {}, input } = {}) {
+export function runGit(folder, args, { env = {}, input, encoding = 'utf8' } = {}) {
   return execFileSync('git', ['-C', folder, ...SAFE_CONFIG, ...args], {
-    encoding: 'utf8',
+    encoding,
     env: { ...process.env, ...SAFE_ENV, ...env },
     input,
     maxBuffer: 256 * 1024 * 1024,
@@ -31,6 +33,23 @@ export function resolveObject(folder, name) {
     if (error.status === 1) return null;
     throw error;
   }
+}
+
+/** The name under which this repository knows main, or null when it knows none. */
+export const knownMain = (folder) => [MAIN_REF, REMOTE_MAIN_REF].find((ref) => resolveObject(folder, ref) !== null) ?? null;
+
+/** The content of a file as bytes, because it can be an archive or an image. */
+export const readBlob = (folder, id) => runGit(folder, ['cat-file', 'blob', id], { encoding: 'buffer' });
+
+/** The size in bytes of every blob, without reading its content. */
+export function blobSizes(folder, ids) {
+  if (ids.length === 0) return [];
+  const output = runGit(folder, ['cat-file', '--batch-check=%(objecttype) %(objectsize)'], { input: `${ids.join('\n')}\n` });
+  return output.trimEnd().split('\n').map((line, index) => {
+    const [, size] = line.match(/^blob (\d+)$/) ?? [];
+    if (size === undefined) throw new Error(`objek ${ids[index]} bukan isi file`);
+    return Number(size);
+  });
 }
 
 export const branchName = (ref) => ref.replace(/^refs\/heads\//, '');
@@ -65,6 +84,23 @@ export function withCleanIndex(folder, commit, use) {
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
+}
+
+/**
+ * Whether a file or folder has exactly the bytes and modes of `commit`. Unlike `git diff`, this ignores the filters and
+ * flags in the git setup, which could make a changed file look the same.
+ */
+export function isSameAsCommit(folder, commit, path) {
+  const files = splitNul(runGit(folder, ['ls-tree', '-r', '-z', commit, '--', path])).map((line) => {
+    const [, mode, id, name] = line.match(/^(\d+) \w+ ([0-9a-f]+)\t([^]*)$/);
+    return { mode, id, name };
+  });
+  const unchanged = files.every(({ mode, id, name }) => {
+    const found = lstatSync(join(folder, name), { throwIfNoEntry: false });
+    if (!found?.isFile() || mode !== ((found.mode & 0o100) === 0 ? '100644' : '100755')) return false;
+    return runGit(folder, ['hash-object', '--no-filters', '--', name]).trim() === id;
+  });
+  return unchanged && withCleanIndex(folder, commit, (env) => runGit(folder, ['ls-files', '--others', '--', path], { env }) === '');
 }
 
 /** Files that differ from HEAD, including untracked ones; agent worktrees are left out. */

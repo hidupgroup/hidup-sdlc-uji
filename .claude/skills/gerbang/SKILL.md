@@ -7,6 +7,8 @@ description: Tahap kerja 0 sampai 9, tanggung jawab per tahap, lima gerbang pers
 
 Isi skill ini disalin harfiah dari Piagam Tim v3.0 (Bagian 3, Bagian 5, Lampiran A, dan Lampiran B) supaya kriteria yang dipakai agent sama persis dengan yang disetujui Pemilik Standar. Rujukan "Bagian" di bawah merujuk ke Piagam, yang teks lengkapnya ada di `docs/piagam.md` repositori `hidupgroup/hidup-sdlc`.
 
+**Dry run (bukan bagian Piagam, CR-002 K12).** Veto risiko 23 dan 28 Desember 2026 tidak menahan pengajuan Gerbang 1 sampai 5 pada dry run yang berjalan di sesi cloud repositori `hidup-sdlc-uji` dengan data dan rahasia palsu serta tanpa deploy ke produksi; gerbang yang lulus di sana tidak membuktikan kontrol Piagam 1.10 aktif atau syarat siap bangun terpenuhi, dan veto atau penundaan lain tetap menahan gerbang.
+
 ## 3. Tanggung Jawab per Tahap
 
 Setiap tahap memiliki pembuat, kontributor, reviewer wajib, dan penyetuju yang tetap. Pemilik proyek menutup lima gerbang, sedangkan Delivery PM menutup gerbang internal tahap 6 sampai 8.
@@ -204,7 +206,7 @@ Gerbang internal ditutup oleh Delivery PM untuk setiap user story. Sebuah user s
 4. State layar yang berlaku sudah diimplementasikan.
 5. Dokumen terkait dan matriks keterlacakan sudah diperbarui.
 6. Kode lolos checklist skill `standar-kode`.
-7. Semua hasil kerja sudah digabungkan ke branch integrasi lewat pemeriksaan kepemilikan, tanpa penggabungan yang ditolak atau pelanggaran yang belum diputuskan.
+7. Semua hasil kerja sudah digabungkan ke branch integrasi dan lolos pemeriksaan kepemilikan, tanpa hasil yang ditolak atau pelanggaran yang belum diputuskan.
 
 ### 5.8 Penyesuaian menurut tingkat proyek
 
@@ -217,7 +219,7 @@ Bagian 5.6 butir 2 dan butir 5 berlaku di semua tingkat proyek.
 
 Rilis darurat (*hotfix*) dipakai untuk dua keadaan: insiden produksi tingkat Kritis atau Tinggi (Bagian 10), dan kerentanan Kritis atau Tinggi pada kode atau dependensi aplikasi yang sudah berjalan, meskipun belum dieksploitasi.
 
-1. Perbaikan dikerjakan di branch hotfix dengan perubahan sekecil mungkin.
+1. Perbaikan dikerjakan di branch hotfix dengan perubahan sekecil mungkin. Pemeriksaan di GitHub belum menerima branch hotfix; jalurnya dirancang dan dicoba sebelum rilis produksi pertama (CR-002 Bagian 6a).
 2. Review sebelum deploy minimal dilakukan oleh satu engineer lain dan QA Engineer. Security & Privacy Engineer wajib ikut apabila hotfix menyangkut keamanan atau data pribadi, dan untuk setiap hotfix pada proyek Critical.
 3. Sebelum deploy, QA Engineer membuktikan bahwa masalah yang menjadi alasan hotfix sudah teratasi, dengan test yang mereproduksi masalah sesuai Bagian 5.6 butir 1, dan mencatat hasilnya di laporan hotfix. Seluruh test regresi otomatis wajib lulus, dan cakupan test tidak boleh turun. Sebelum deploy, hotfix ditandai "aman di-rollback" atau "tidak aman di-rollback" dan dibuatkan manifest rilis (Bagian 5.6 butir 10 dan 15).
 4. Cacat lama yang sudah ada di produksi sebelum hotfix dibuat tidak menahan hotfix, sesuai pengecualian ketiga pada Bagian 5.6 butir 2. Hotfix sendiri wajib tanpa cacat baru.
@@ -266,4 +268,4 @@ Kontrol berikut tidak boleh diturunkan atau dikecualikan pada tingkat proyek man
 8. Larangan data pribadi nyata di luar produksi (Bagian 6.9).
 9. Minimal satu reviewer yang bukan pembuat dan bukan kontributor di setiap tahap.
 10. Larangan agent memasang tools sendiri.
-11. Pemeriksaan kepemilikan file sebelum hasil agent digabungkan (Bagian 1.10 butir 3).
+11. Pemeriksaan kepemilikan file setiap commit agent sebelum masuk ke `main` (Bagian 1.10 butir 3).

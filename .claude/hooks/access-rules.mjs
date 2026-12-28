@@ -1,6 +1,6 @@
 import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { MAIN_REF, resolveObject, runGit } from './git.mjs';
+import { knownMain, resolveObject, runGit } from './git.mjs';
 
 export const MAP_FILE = '.claude/hidup-akses.json';
 export const VIOLATION_LOG = 'docs/review/proses/pelanggaran-akses.md';
@@ -160,7 +160,8 @@ export function parseMap(text) {
 /** The map on branch `main` and its git object ID; null when `main` has none, an error when it is invalid. */
 export function readMap(root) {
   if (gitInfo(root) === null) return null;
-  const id = resolveObject(root, `${MAIN_REF}:${MAP_FILE}`);
+  const main = knownMain(root);
+  const id = main === null ? null : resolveObject(root, `${main}:${MAP_FILE}`);
   return id === null ? null : { id, map: parseMap(runGit(root, ['cat-file', 'blob', id])) };
 }
 
@@ -200,7 +201,8 @@ export function canModify(map, role, path) {
   return map.kolaborasi.some((area) => area.peran.includes(role) && matches(area.path, path));
 }
 
-const linksIn = (files) => files.filter(({ mode }) => mode === LINK_MODE || mode === NESTED_REPOSITORY_MODE).map(({ path }) => path);
+/** Links and nested repositories, which nobody may add: they lead a reader or a check to another place. */
+export const linksIn = (files) => files.filter(({ mode }) => mode === LINK_MODE || mode === NESTED_REPOSITORY_MODE).map(({ path }) => path);
 
 /** Changed files outside the role, and links or nested repositories, which no role may add. */
 export function ownershipProblems(map, role, files) {
@@ -208,11 +210,6 @@ export function ownershipProblems(map, role, files) {
     outside: files.filter(({ path }) => !canModify(map, role, path)).map(({ path }) => path),
     special: linksIn(files),
   };
-}
-
-/** The same for a maintenance branch. */
-export function maintenanceProblems(files) {
-  return { outside: files.filter(({ path }) => !isMaintenanceFile(path)).map(({ path }) => path), special: linksIn(files) };
 }
 
 /** Whether the main session may commit this file itself: a record or report that no role owns. */
