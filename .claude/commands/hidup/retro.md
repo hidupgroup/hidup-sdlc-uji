@@ -10,7 +10,7 @@ Jenis evaluasi: **$ARGUMENTS** (kalau kosong, anggap retrospektif rilis).
 ## Langkah
 
 1. Baca `.claude/tools/alur-agent.md` dan ikuti untuk setiap pemanggilan agent (`<plugin>` = `.claude`, `<data>` = `$HOME/.claude/hidup-data`). Lalu mulai tugas pembuat `process-improvement-lead` untuk mengerjakan langkah 2 sampai 6 dan menyimpan hasilnya, dengan mengumpulkan data dari `docs/review/`, `docs/keputusan/`, `docs/risiko/`, laporan insiden, dan catatan koreksi Pemilik.
-   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, agent `MODE: KERJA` di worktree (Bagian A). Di repositori proyek, jangan memanggil agent `MODE: KERJA` dan jangan memakai `periksa-gabung.mjs --merge`.
+   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri, dimulai manusia dengan prompt yang kamu siapkan, yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, agent `MODE: KERJA` di worktree (Bagian A). Di repositori proyek, jangan memanggil agent `MODE: KERJA` dan jangan memakai `periksa-gabung.mjs --merge`.
 2. Untuk retrospektif rilis: susun daftar temuan proses, termasuk tahap yang seharusnya menangkap setiap bug yang lolos.
 3. Untuk evaluasi bulanan: susun usulan perubahan proses dengan enam unsur (masalah, bukti, perubahan, ukuran keberhasilan, masa uji coba, rencana pembatalan).
 4. Untuk evaluasi triwulanan: nilai setiap perubahan proses yang sudah berlaku (pertahankan, tinjau ulang, atau batalkan) dan nilai apakah metrik serta ritme evaluasi masih tepat.

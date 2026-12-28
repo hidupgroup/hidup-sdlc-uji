@@ -26,8 +26,8 @@
 4. Tidak ada push langsung ke `main`. Pekerjaan memakai branch `kerja/<proyek>/<peran>` dan `kerja/<proyek>/integrasi`; `.claude/`, `.github/`, file ini, dan `AGENTS.md` hanya diubah manusia lewat branch `pemeliharaan/`.
 5. Tidak ada rahasia atau data pribadi nyata di repositori. Nama orang Hidup Group juga tidak ditulis, termasuk di dokumen, kutipan persetujuan, dan pesan commit; tulis perannya, misalnya "Pemilik proyek".
 6. Tidak ada agent yang menyetujui pull request, me-merge, atau memicu deploy produksi. Persetujuan Pemilik dicatat di `docs/keputusan/log-keputusan.md`.
-7. Setiap tugas pembuat dikerjakan satu sesi cloud tersendiri. Agent yang dipanggil sesi utama bekerja dalam mode review; agent tidak memanggil agent lain.
-8. Sesi proyek tidak memakai konektor MCP, Projects, `/web-setup`, atau akses ke komputer lokal.
+7. Setiap tugas pembuat dikerjakan satu sesi cloud tersendiri, yang dimulai manusia dari `main`. Agent yang dipanggil sesi utama bekerja dalam mode review; agent tidak memanggil agent lain.
+8. Sesi proyek tidak memakai tool `mcp__` apa pun, plugin akun, Projects, `/web-setup`, atau akses ke komputer lokal.
 
 ## Tabel rute agent
 

@@ -5,6 +5,49 @@
   },
   "disableSkillShellExecution": true,
   "disableClaudeAiConnectors": true,
+  "allowedMcpServers": [],
+  "enableArtifact": false,
+  "permissions": {
+    "deny": [
+      "mcp__*",
+      "SearchPlugins",
+      "SuggestPluginInstall",
+      "SearchMcpRegistry",
+      "SuggestConnectors",
+      "ListMcpResourcesTool",
+      "ReadMcpResourceTool",
+      "Bash(_host: *)",
+      "Read(_host: *)",
+      "Write(_host: *)",
+      "Edit(_host: *)",
+      "Grep(_host: *)",
+      "Glob(_host: *)"
+    ]
+  },
+  "enabledPlugins": {
+    "impeccable@synced": false,
+    "claude-science@synced": false,
+    "sci-chem-drug-research@synced": false,
+    "sci-bio-omics-datasets@synced": false,
+    "sci-bio-gene-regulation@synced": false,
+    "sci-bio-pathways@synced": false,
+    "sci-bio-single-cell@synced": false,
+    "sci-bio-human-genetics@synced": false,
+    "sci-bio-cancer-genomics@synced": false,
+    "sci-chem-small-molecules@synced": false,
+    "sci-biochem-protein-structure@synced": false,
+    "sci-bio-gene-protein-lookup@synced": false,
+    "sci-biochem-protein-design@synced": false,
+    "sci-bio-literature@synced": false,
+    "superpowers@synced": false,
+    "superdesign@synced": false,
+    "productivity@synced": false,
+    "engineering@synced": false,
+    "design@synced": false,
+    "frontend-design@synced": false,
+    "teach@synced": false,
+    "marketing-psychology@synced": false
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -22,7 +65,7 @@
         ]
       },
       {
-        "matcher": "^(?!(?:Read|Grep|Glob|LS|WebSearch|WebFetch|Skill|ToolSearch|SubagentHandback|Agent)$).*$",
+        "matcher": "^(?!(?:Read|Grep|Glob|LS|WebSearch|WebFetch|ToolSearch|SubagentHandback|Agent)$).*$",
         "hooks": [
           {
             "type": "command",

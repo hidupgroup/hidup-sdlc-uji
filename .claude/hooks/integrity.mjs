@@ -6,7 +6,10 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAIN_REF, resolveObject } from './git.mjs';
 
-const GUARD_KEYS = ['disableAllHooks', 'hooks', 'sandbox', 'worktree', 'disableSkillShellExecution', 'enabledPlugins'];
+const GUARD_KEYS = [
+  'disableAllHooks', 'hooks', 'sandbox', 'worktree', 'disableSkillShellExecution', 'enabledPlugins',
+  'disableClaudeAiConnectors', 'allowedMcpServers', 'enableArtifact',
+];
 // Git itself writes this file during maintenance.
 const WRITTEN_BY_GIT = ['refs'];
 
@@ -37,7 +40,9 @@ function guardSettings(path) {
   }
   try {
     const settings = JSON.parse(text) ?? {};
-    return JSON.stringify(Object.fromEntries(GUARD_KEYS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]])));
+    const guarded = Object.fromEntries(GUARD_KEYS.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]));
+    // Only deny: an allow rule the user saves while an agent works does not loosen a guard.
+    return JSON.stringify({ ...guarded, deny: settings.permissions?.deny });
   } catch {
     // A broken settings file is compared as a whole.
     return hash(text);
