@@ -1,0 +1,7 @@
+# Changes to these files need the approval of hidupgroup, a person's account that is not connected to Claude.
+# The ruleset of main must require a review from code owners; without it this file only suggests reviewers.
+.claude/ @hidupgroup
+/.github/ @hidupgroup
+CLAUDE.md @hidupgroup
+AGENTS.md @hidupgroup
+/.claude/hidup-akses.json @hidupgroup

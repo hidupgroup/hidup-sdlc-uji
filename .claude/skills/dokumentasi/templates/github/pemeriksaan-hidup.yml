@@ -1,0 +1,35 @@
+# Checks every commit of a pull request to main: ownership per role, closed areas, Hidup-* trailers, and secrets.
+#
+# pull_request_target takes this file and the script from the default branch, so a pull request cannot change
+# its own check. Keep it safe: never check out, build, or run anything from the pull request here.
+# Tests of the project need code from the pull request, so they belong in another workflow.
+#
+# Public repositories block this event until an Actions policy allows it (Settings > Actions > Policies).
+name: Pemeriksaan hidup
+
+on:
+  pull_request_target:
+    branches: [main]
+    # "edited" also covers a pull request whose base branch is changed to main.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pemeriksaan-hidup-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pemeriksaan-hidup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main with the history of all branches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check every commit of the pull request
+        run: node .claude/tools/periksa-pr.mjs

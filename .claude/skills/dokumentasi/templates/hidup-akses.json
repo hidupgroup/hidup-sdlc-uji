@@ -1,0 +1,30 @@
+{
+  "versi": 2,
+  "catatan": "Peta kepemilikan file per peran (CR-002 Bagian 4.2). /hidup:start menyalinnya ke .claude/hidup-akses.json. Tambahkan folder kode untuk Backend, Frontend, dan Mobile Engineer, folder migrasi dan seed untuk Data Engineer, serta pemilik file di akar repositori, sesuai ketetapan Pemilik proyek. Path yang diakhiri / berlaku untuk seluruh isi folder; tanda * berlaku dalam satu tingkat folder; tanda ! di awal mengecualikan path dari milik peran itu. Setiap file hanya memiliki satu pemilik; file bersama wajib tercantum di \"kolaborasi\" beserta peran penggabungnya. Laporan reviewer tidak dimiliki peran mana pun dan disimpan sesi utama. Peta yang berlaku adalah salinan di branch main. Isi \"pemilik\" dengan akun GitHub manusia pemilik repositori, bukan akun yang terhubung ke Claude; hanya akun itu yang dapat mengubah file terlindungi, lewat branch pemeliharaan/<nama>. Perubahan hanya oleh sesi utama atas persetujuan Pemilik proyek.",
+  "pemilik": "hidupgroup",
+  "peran": {
+    "hidup:business-analyst": ["docs/01-bisnis/"],
+    "hidup:product-manager": ["docs/02-produk/", "docs/backlog.md", "docs/perubahan/"],
+    "hidup:ux-researcher-designer": ["docs/03-desain/ux/"],
+    "hidup:ui-designer": ["docs/03-desain/ui/", "docs/03-desain/arah-desain.md"],
+    "hidup:solution-architect": ["docs/04-arsitektur/", "!docs/04-arsitektur/data/"],
+    "hidup:data-engineer": ["docs/04-arsitektur/data/"],
+    "hidup:security-privacy-engineer": ["docs/05-keamanan/", "docs/insiden/*-pemberitahuan.md"],
+    "hidup:backend-engineer": [],
+    "hidup:frontend-engineer": [],
+    "hidup:mobile-engineer": [],
+    "hidup:qa-engineer": ["docs/07-qa/", "tests/", "e2e/"],
+    "hidup:devops-sre": ["docs/08-operasional/", "docs/insiden/", "!docs/insiden/*-pemberitahuan.md", "infra/"],
+    "hidup:technical-writer": ["docs/00-registry.md", "docs/traceability.md", "docs/09-rilis/", "docs/arsip/", "CHANGELOG.md"],
+    "hidup:delivery-pm": ["docs/00-status.md", "docs/risiko/"],
+    "hidup:process-improvement-lead": ["docs/review/proses/"],
+    "hidup:team-enablement": ["tools/"],
+    "hidup:red-team-auditor": []
+  },
+  "kolaborasi": [
+    {"path": "docs/06-engineering/", "peran": ["hidup:backend-engineer", "hidup:frontend-engineer", "hidup:mobile-engineer"], "penggabung": ["hidup:solution-architect"]},
+    {"path": "docs/review/G*-ringkasan.md", "peran": ["hidup:delivery-pm", "hidup:technical-writer"], "penggabung": ["hidup:delivery-pm", "hidup:technical-writer"]},
+    {"path": "docs/review/G*-kriteria.md", "peran": ["hidup:delivery-pm", "hidup:technical-writer"], "penggabung": ["hidup:delivery-pm", "hidup:technical-writer"]},
+    {"path": "docs/review/20*-*-*-*-notulen.md", "peran": ["hidup:delivery-pm", "hidup:technical-writer"], "penggabung": ["hidup:delivery-pm", "hidup:technical-writer"]}
+  ]
+}
