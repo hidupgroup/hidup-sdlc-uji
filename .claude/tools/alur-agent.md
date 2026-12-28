@@ -126,7 +126,7 @@ Berlaku menurut CR-002 Bagian 4 (K6). Yang menentukan boleh tidaknya hasil masuk
 
 **Nama branch bukan bukti peran.** Peta kepemilikan mencegah salah kerja, bukan pagar terhadap agent yang dimanipulasi. Pagarnya adalah review dan persetujuan `hidupgroup`.
 
-**Dilarang di semua sesi agent proyek:** konektor MCP, Projects, `/web-setup`, dan akses ke komputer lokal. Pengaturan dan pemeriksaannya ada di G4 butir 11.
+**Dilarang di semua sesi agent proyek:** tool `mcp__` apa pun termasuk konektor, plugin dari akun Claude, Projects, `/web-setup`, dan akses ke komputer lokal. Pengaturan dan pemeriksaannya ada di G4 butir 11.
 
 | Branch | Isi | Dikirim oleh |
 | --- | --- | --- |
@@ -138,17 +138,25 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
 
 ### G1. Tugas pembuat
 
-1. Mulai **satu sesi cloud untuk setiap tugas pembuat**, dengan satu repositori saja. Pada sesi dengan beberapa repositori, Claude Code tidak membaca hook dari `.claude/settings.json`.
+1. **Pemilik proyek atau orang yang ditunjuknya** memulai satu sesi cloud untuk setiap tugas pembuat. Sesi utama tidak dapat memulainya, karena semua tool `mcp__` ditolak; sesi utama hanya menyiapkan teks prompt-nya, lalu berhenti dan menunggu. Setiap sesi:
+   - memakai **satu repositori saja**. Pada sesi dengan beberapa repositori, Claude Code tidak membaca hook dan aturan izin di `.claude/settings.json`;
+   - dimulai dari **`main`**, bukan dari branch kerja, karena pengaturan dibaca dari branch tempat sesi dimulai.
 2. Sesi itu sendiri yang bekerja sebagai peran tersebut. Jangan memanggil agent `MODE: KERJA` di dalamnya. Pakai prompt awal seperti ini:
 
    ```text
    Kamu bekerja sebagai <peran> untuk proyek <proyek>. Baca .claude/agents/<peran>.md dan muat semua skill wajibnya sebelum bekerja.
    Tugas: <tugas dan file yang harus dihasilkan>.
    Kerjakan di branch kerja/<proyek>/<peran> dan ubah hanya file milik peranmu.
-   Ikuti Bagian G1 di .claude/tools/alur-agent.md.
+   Ikuti Bagian G1 di .claude/tools/alur-agent.md, mulai dari pemeriksaan pengaturan di butir 3.
    ```
 
-3. Ambil peta terbaru dengan `git fetch origin main:main` (kalau sesi sedang berada di `main`, pakai `git pull --ff-only`), lalu siapkan branch:
+3. Sebelum berpindah branch, pastikan pengaturan sesi sama dengan `main`:
+
+   ```bash
+   git fetch origin && git diff --quiet origin/main -- .claude .mcp.json CLAUDE.md && echo "pengaturan sama dengan main"
+   ```
+
+   Kalau kalimat itu tidak muncul, berhenti dan laporkan kepada Pemilik proyek. Lalu ambil peta terbaru dengan `git fetch origin main:main` (kalau sesi sedang berada di `main`, pakai `git pull --ff-only`), lalu siapkan branch:
    - branch peran belum ada: `git switch --no-track -c kerja/<proyek>/<peran> origin/kerja/<proyek>/integrasi`, atau dari `origin/main` kalau branch integrasi belum ada;
    - branch peran sudah ada: `git switch kerja/<proyek>/<peran>`, lalu `git merge --no-ff origin/kerja/<proyek>/integrasi`.
 4. Commit hanya file milik peran, bukan dengan `git add --all`. Kalau hook menulis `docs/review/proses/pelanggaran-akses.md` di sesi ini, jangan meng-commit file itu di branch peran; laporkan isinya kepada sesi utama. Jangan menulis baris `Hidup-*` di pesan commit. File milik peran lain dikembalikan sebagai usulan teks.
@@ -163,7 +171,7 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
 
 ### G2. Sesi utama
 
-1. Sesi utama juga berjalan di cloud, di branch `kerja/<proyek>/integrasi`. Jalankan `git fetch origin main:main` di awal sesi, karena hook membaca peta dari `main`. Kalau branch integrasi belum ada, buat dengan `git switch --no-track -c kerja/<proyek>/integrasi origin/main`, lalu push sebelum sesi pembuat dimulai.
+1. Sesi utama juga berjalan di cloud. Sesi itu dimulai dari `main`, menjalankan pemeriksaan pengaturan di G1 butir 3, lalu berpindah ke branch `kerja/<proyek>/integrasi`. Jalankan `git fetch origin main:main` di awal sesi, karena hook membaca peta dari `main`. Kalau branch integrasi belum ada, buat dengan `git switch --no-track -c kerja/<proyek>/integrasi origin/main`, lalu push sebelum sesi pembuat dimulai.
 2. Gabungkan setiap branch peran secara terpisah, tanpa mengubah pesan bawaannya:
 
    ```bash
@@ -190,8 +198,16 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
    - **saat gerbang ditutup**, untuk dokumen dan hasil yang disetujui di gerbang itu;
    - **setelah gerbang internal sebuah user story ditutup** Delivery PM (Piagam 5.7), untuk kode dan dokumen user story itu. Masuk ke `main` berarti siap di-deploy ke staging, bukan ke produksi.
 
-   Setelah Pemilik proyek menyetujui push-nya, **sesi utama** membuat pull request dari `kerja/<proyek>/integrasi` ke `main`, sehingga pembuatnya akun agent (`denyartech`). Kalau tool GitHub bawaan sesi tidak dapat membuatnya, pakai `gh api`. Jangan meminta `hidupgroup` membuatnya: GitHub tidak menerima persetujuan dari pembuat pull request, dan persetujuan `denyartech` tidak dihitung.
-2. Workflow `pemeriksaan-hidup` memeriksa setiap commit memakai skrip dan peta di `main`. Pesan lolos menyebut SHA `main` yang dipakai.
+   Setelah Pemilik proyek menyetujui push-nya, **sesi utama** membuat pull request dari `kerja/<proyek>/integrasi` ke `main`, sehingga pembuatnya akun agent (`denyartech`). Jangan meminta `hidupgroup` membuatnya: GitHub tidak menerima persetujuan dari pembuat pull request, dan persetujuan `denyartech` tidak dihitung.
+
+   Di sesi cloud, `gh api` adalah satu-satunya caranya. `gh pr` dan `gh issue` ditolak proxy GitHub sesi itu. Tulis isi pull request ke file di luar repositori, supaya tanda kutip di teksnya tidak merusak perintah:
+
+   ```bash
+   gh api --method POST repos/<owner>/<repo>/pulls -f title='<judul>' -f head='kerja/<proyek>/integrasi' -f base=main -F body=@<file> --jq '.number, .user.login'
+   ```
+
+   Pull request yang sudah terbuka dicari dengan `gh api 'repos/<owner>/<repo>/pulls?state=open' --jq '.[] | [.number, .head.ref] | @tsv'`.
+2. Workflow `pemeriksaan-hidup` memeriksa setiap commit memakai skrip dan peta di `main`. Pesan lolos menyebut SHA `main` yang dipakai. Sesi utama membaca hasilnya dengan `gh api repos/<owner>/<repo>/commits/<SHA>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'`, dan review dengan `gh api repos/<owner>/<repo>/pulls/<nomor>/reviews --jq '.[] | [.user.login, .state, .commit_id] | @tsv'`.
 3. Kalau `main` berubah, GitHub menahan merge sampai branch diperbarui. **Sesi utama** yang memperbaruinya: `git fetch origin main:main`, lalu `git merge --no-ff origin/main`, periksa, dan push. Pemeriksaan berjalan lagi dan persetujuan lama batal.
 
    `hidupgroup` tidak menekan "Update branch" pada pull request `kerja/`. GitHub mewajibkan push terakhir disetujui orang selain pengirimnya. Kalau tombol itu dihitung sebagai push, `hidupgroup` tidak lagi dapat menyetujui, dan persetujuan `denyartech` tidak dihitung. Kalau tombol terlanjur ditekan, minta sesi utama mengirim satu commit yang sah, misalnya catatan di `log-keputusan.md`, lalu `hidupgroup` menyetujui commit itu. Jangan memakai pengecualian admin untuk mengatasinya. Perilaku ini diuji pada uji 16.
@@ -231,7 +247,10 @@ Diatur manusia dengan akun `hidupgroup`. Tanpa pengaturan ini, hasil pemeriksaan
     - `test-proyek` diwajibkan lewat ruleset tersendiri, `kunci-main-test`, bersama pull request kode yang pertama.
 11. **Pengaturan di sisi Claude,** diperiksa sebelum setiap proyek dan setiap kali lingkungan cloud berubah:
     - akun GitHub yang terhubung ke Claude adalah `denyartech`. Jangan menjalankan `/web-setup`: perintah itu mengirim token `gh` komputer lokal ke akun Claude dan menggantikan koneksi tersebut;
-    - semua konektor MCP dimatikan untuk sesi proyek, lewat menu Connectors sesi. `disableClaudeAiConnectors` di pengaturan proyek tidak mematikan konektor yang diberikan sesi cloud, sehingga pemeriksaannya adalah meminta sesi menyebut semua tool `mcp__*`. Selain tool GitHub bawaan sesi, tidak boleh ada yang tersisa. Semua `mcp__*` tidak ditolak lewat pengaturan proyek, karena tool GitHub bawaan mungkin ikut tertutup;
+    - semua konektor mati di **+** lalu **Plugins** pada kotak pesan sesi. Konektor tanpa tombol di sana, misalnya Claude Docs, dinilai dari laporan sesi;
+    - pengaturan proyek menolak semua tool `mcp__` dan server MCP (`permissions.deny` dan `allowedMcpServers`). Pemeriksaannya: minta sesi menyebut semua tool, termasuk yang hanya dapat ditemukan lewat pencarian tool. Tidak boleh ada tool `mcp__` satu pun;
+    - plugin akun Claude dimatikan per nama lewat `enabledPlugins` di pengaturan proyek. **Plugin yang baru ditambahkan ke akun tidak tertutup otomatis.** Sebelum sesi dimulai, cocokkan daftar di claude.ai/customize/plugins dengan `enabledPlugins`. Di awal sesi, minta sesi menyebut skill dan agent yang berasal dari luar `.claude/`. Kalau ada, hentikan sesi itu, matikan plugin-nya di akun, dan tambahkan namanya ke template;
+    - memory akun dijeda dengan **Pause memory, bukan Reset memory**, di **Settings > Your Claude** (atau **Settings > Memory**). Reset menghapus semua memory secara permanen. Memory dan konektor dinyalakan lagi hanya setelah semua sesi agent selesai;
     - "Let cloud sessions use this computer" mati di aplikasi Claude Desktop;
     - Claude Approvals tidak dipakai, sehingga tidak ada `.claude/approvals.yml`;
     - sesi dimulai sebagai sesi cloud biasa dengan satu repositori, bukan dari Projects. Projects tidak memuat hook dan aturan izin repositori.

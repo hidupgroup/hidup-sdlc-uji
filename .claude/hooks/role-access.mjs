@@ -1,17 +1,19 @@
 // PreToolUse hook: in review mode an agent only uses tools that read; in work mode it writes only the files
 // of its role, inside its own worktree.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   MAP_FILE, TEAM_PREFIX, canModify, describeAccess, isKnownRole, openProject, pathInside, physicalPath, readMap, writeTargets,
 } from './access-rules.mjs';
 import { deny } from './hook-output.mjs';
 import { dataFolder, findAgent, openSession } from './session-store.mjs';
-import { agentType } from './team.mjs';
+import { AGENTS_FOLDER, agentType } from './team.mjs';
 
 const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 const SHELL_TOOLS = ['Bash', 'Monitor', 'PowerShell'];
 // SubagentHandback returns the report; hooks.json leaves the same tools out, so they start no process.
-const READ_TOOLS = ['Read', 'Grep', 'Glob', 'LS', 'WebSearch', 'WebFetch', 'Skill', 'ToolSearch', 'SubagentHandback'];
+const READ_TOOLS = ['Read', 'Grep', 'Glob', 'LS', 'WebSearch', 'WebFetch', 'ToolSearch', 'SubagentHandback'];
+const SKILLS_FOLDER = join(AGENTS_FOLDER, '..', 'skills');
 const REPORT = 'Jangan mencari jalan lain, termasuk lewat Bash; laporkan perubahan yang dibutuhkan kepada sesi utama.';
 
 /** The reason to deny a write by an agent, or null when it is allowed. */
@@ -38,12 +40,30 @@ function writeRefusal({ input, type, agent, project, targets }) {
   return null;
 }
 
+/** A skill from elsewhere can start an agent with tools of its own, so a reviewer loads only the skills of the team. */
+function skillRefusal(type, skill) {
+  const name = String(skill ?? '').replace(TEAM_PREFIX, '');
+  if (/^[a-z0-9-]+$/.test(name) && existsSync(join(SKILLS_FOLDER, name, 'SKILL.md'))) return null;
+  return `${type || 'Agent ini'} berjalan dalam mode review: skill "${name}" ditolak, karena hanya skill tim hidup yang boleh dimuat. Lanjutkan tanpa skill itu dan sebutkan di laporan.`;
+}
+
+/** A map that cannot be read counts as a map, so a broken one does not open anything. */
+function hasMap(project) {
+  try {
+    return readMap(project.root) !== null;
+  } catch {
+    return true;
+  }
+}
+
 function refusal(input, targets, project) {
   if (READ_TOOLS.includes(input.tool_name)) return null;
   const type = agentType(input.agent_type) ?? '';
   const agent = input.agent_id ? findAgent(dataFolder(), input.agent_id) : null;
-  // A team agent whose start was not registered is treated as a reviewer.
-  const mode = agent?.mode ?? (type.startsWith(TEAM_PREFIX) ? 'review' : null);
+  // An agent without a registered mode is treated as a reviewer: a team agent anywhere, and any other agent, such
+  // as one started by a skill, in a project with an access map.
+  const mode = agent?.mode ?? (type.startsWith(TEAM_PREFIX) || hasMap(project) ? 'review' : null);
+  if (input.tool_name === 'Skill') return mode === 'review' ? skillRefusal(type, input.tool_input?.skill) : null;
   if (mode === 'review') {
     return `${type || 'Agent ini'} berjalan dalam mode review: ${input.tool_name} ditolak. Kembalikan laporan sebagai teks di jawaban akhir; sesi utama yang menyimpannya.`;
   }
