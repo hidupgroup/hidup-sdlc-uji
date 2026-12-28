@@ -28,8 +28,8 @@ Template ada di folder `templates/` di samping file ini. Salin template ke lokas
 | `tindakan-penstabilan.md` | Daftar tindakan penstabilan yang disetujui di muka | `docs/08-operasional/tindakan-penstabilan.md` |
 | `pemberitahuan-insiden.md` | Draf pemberitahuan kegagalan pelindungan data pribadi | `docs/insiden/` |
 | `checklist-bahan-model-lain.md` | Bukti pembersihan bahan sebelum dikirim ke model AI lain | `docs/review/` |
-| `hidup-akses.json` | Peta kepemilikan file per peran, disalin saat `/hidup:start` | `.claude/hidup-akses.json` |
-| `settings.json` | Pengaturan proyek, termasuk sandbox Bash, disalin saat `/hidup:start` | `.claude/settings.json` |
+| `hidup-akses.json` | Peta kepemilikan file per peran. Dipasang manusia lewat jalur pemeliharaan, dilengkapi saat `/hidup:start` | `.claude/hidup-akses.json` |
+| `settings.json` | Pengaturan sesi. Di repositori proyek ditulis `salurkan-ke-proyek.mjs` tanpa bagian sandbox; bagian sandbox hanya untuk `hidup-sdlc` di Mac | `.claude/settings.json` |
 
 
 ### 6.1 Struktur dokumen proyek
@@ -65,7 +65,8 @@ docs/
     proses/                  data evaluasi proses, catatan koreksi Pemilik, pelanggaran-akses.md
   arsip/                     dokumen berstatus usang
 .claude/hidup-akses.json     peta kepemilikan file per peran (Bagian 1.10 butir 3)
-.claude/settings.json        pengaturan proyek, termasuk sandbox Bash
+.claude/settings.json        pengaturan proyek dan hook, disalin dari rilis plugin
+.github/                     workflow pemeriksaan dan CODEOWNERS, disalin dari rilis plugin
 ```
 
 **Nama file di `docs/review/`:** laporan reviewer memakai `<tanggal>-<objek>-<peran>.md`; reviewer mengembalikan laporannya sebagai teks, lalu sesi utama menyimpannya tanpa mengubah isi dan menambahkan SHA-256 isinya sebagai baris terakhir; notulen memakai `<tanggal>-<objek>-notulen.md`; Ringkasan Gerbang dan daftar kriterianya memakai `G<n>-ringkasan.md` dan `G<n>-kriteria.md`. Notulen dan dokumen gerbang ditulis Delivery PM atau Technical Writer & Documentation Manager. Laporan yang sudah tersimpan tidak diubah lagi; tanggapan ronde 2 dicatat di notulen.
@@ -94,10 +95,10 @@ Dokumen usang tidak dihapus. Technical Writer & Documentation Manager memindahka
 
 ### 6.4 Aturan git
 
-1. Branch `main` harus selalu dalam kondisi siap rilis.
-2. Pekerjaan proyek berjalan di **branch integrasi** `kerja/<nama-proyek>`. Hasil setiap agent pembuat digabungkan sesi utama ke branch ini setelah lolos pemeriksaan kepemilikan, dengan merge commit yang memuat hasil pemeriksaan. User story atau perbaikan yang dikerjakan manusia memakai branch tersendiri, misalnya `feat/US-012-project-search` atau `fix/BUG-007-step-position`.
+1. Branch `main` selalu lulus semua pemeriksaan dan siap di-deploy ke staging. Produksi hanya di-deploy dari tag `v<angka>.<angka>.<angka>` setelah Gerbang 5.
+2. Pekerjaan proyek berjalan di **branch integrasi** `kerja/<proyek>/integrasi`. Setiap agent pembuat bekerja di sesi cloud tersendiri dan mengirim hasilnya ke `kerja/<proyek>/<peran>`; sesi utama menggabungkannya ke branch integrasi dengan merge commit. Branch pekerjaan manusia, misalnya `feat/US-012-project-search` atau `fix/BUG-007-step-position`, dan branch hotfix belum diterima pemeriksaan; jalurnya dirancang sebelum rilis produksi pertama (CR-002 Bagian 4.7). `.claude/`, `.github/`, `CLAUDE.md`, `AGENTS.md`, dan peta akses hanya berubah lewat branch `pemeliharaan/<nama>` yang dibuat akun `hidupgroup`.
 3. Pesan commit ditulis dalam bahasa Inggris dengan format *Conventional Commits* dan mencantumkan ID user story atau bug.
-4. Perubahan masuk ke `main` hanya melalui pull request dari branch integrasi yang di-merge manusia saat gerbang ditutup, memakai merge commit (bukan squash atau rebase). Tidak ada push langsung ke `main`. Peta akses dan pengaturan proyek masuk ke `main` lewat pull request sebelum agent pertama bekerja; perubahan peta sesudahnya berlaku setelah gerbang berikutnya ditutup. Selama perlindungan branch belum aktif (Bagian 1.10), aturan ini dijaga oleh instruksi agent dan pemeriksaan manusia sebelum merge.
+4. Perubahan masuk ke `main` hanya melalui pull request yang di-merge manusia, memakai merge commit (bukan squash atau rebase): dari branch integrasi saat gerbang ditutup, dari branch integrasi setelah gerbang internal sebuah user story ditutup (Bagian 5.7) dengan persetujuan Pemilik proyek, atau dari branch `pemeliharaan/<nama>` untuk file yang dilindungi. Pull request dari branch integrasi dibuat akun agent dan disetujui `hidupgroup`. Branch wajib memuat `main` terbaru; yang tertinggal diperbarui dengan merge commit. Tidak ada push langsung ke `main`. Peta akses dan pengaturan proyek masuk ke `main` sebelum agent pertama bekerja. Selama perlindungan branch belum aktif (Bagian 1.10), aturan ini dijaga oleh instruksi agent dan pemeriksaan manusia sebelum merge.
 
 ### 6.5 Change request
 
@@ -156,7 +157,7 @@ Kolom yang memang tidak berlaku, misalnya endpoint API untuk user story yang mur
 
 ### 6.10 Perlindungan repositori
 
-1. Branch `main` dilindungi sehingga perubahan hanya dapat masuk melalui pull request yang lulus test otomatis dan sudah di-review. Status kontrol ini tercatat di Bagian 1.10.
+1. Branch `main` dilindungi sehingga perubahan hanya dapat masuk melalui pull request yang lulus pemeriksaan otomatis dan disetujui akun manusia `hidupgroup`, untuk semua file. Tidak ada yang dikecualikan dari pemeriksaan itu, termasuk admin; admin hanya dapat menonaktifkan aturannya menurut prosedur yang dicatat di log keputusan. Tag rilis hanya dapat dibuat, diubah, dan dihapus admin repositori. Status kontrol ini tercatat di Bagian 1.10.
 2. Repositori aplikasi bersifat privat, dan hak aksesnya ditinjau setiap triwulan.
 3. Repositori memiliki salinan cadangan di luar penyedia utama.
 
