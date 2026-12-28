@@ -1,0 +1,11 @@
+name: Liar
+
+on: push
+
+permissions: {}
+
+jobs:
+  liar:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "uji liar"
