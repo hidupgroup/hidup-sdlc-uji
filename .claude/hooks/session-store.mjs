@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { IS_PROJECT_COPY } from './install-location.mjs';
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const ACTIVITY_FILE = 'activity.jsonl';
@@ -14,8 +14,7 @@ const CALL_SUFFIX = '.call.json';
  * `.claude/` of a project use a fixed one, which tools/alur-agent.md names for the gate check.
  */
 export function dataFolder() {
-  const home = dirname(dirname(fileURLToPath(import.meta.url)));
-  return process.env.CLAUDE_PLUGIN_DATA || (basename(home) === '.claude' ? join(homedir(), '.claude', 'hidup-data') : null);
+  return process.env.CLAUDE_PLUGIN_DATA || (IS_PROJECT_COPY ? join(homedir(), '.claude', 'hidup-data') : null);
 }
 
 // IDs come from outside, so they are hashed before being used as file names.

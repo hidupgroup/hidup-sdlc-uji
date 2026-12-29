@@ -28,6 +28,37 @@ const RULES = {
   ),
 };
 
+// Starts at the "@" and looks back, because a pattern that starts at the name takes hours on a large file without one.
+const EMAIL = /(@|%40)(?<=([\w.%+-]{1,64})\1)((?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24})(?![\w-])/gi;
+// Addresses of nobody: names reserved for examples, senders that take no mail, the user name in a git address,
+// labels of Kotlin such as this@Activity.finish(), and files such as logo@2x.png.
+const NOBODY = /^(?:no-?reply|git|this|super|return|break|continue)@|[@.](?:example\.(?:com|net|org)|example|test|invalid|noreply\.github\.com|service)$|@[^.]+\.(?:png|jpe?g|gif|webp|svg|avif|heic|pdf)$/i;
+// The part before the "@" in the address of a server, such as https://key@host, is a user name or a key.
+const SERVER_LOGIN = /:\/\/(?:[^\s/@]{0,100}:)?$/;
+
+/** The places of the email addresses in a text that can belong to a person. */
+function findEmails(text) {
+  return [...text.matchAll(EMAIL)].flatMap(({ index, 0: found, 1: sign, 2: name, 3: domain }) => {
+    const start = index - name.length;
+    if (NOBODY.test(`${name}@${domain}`) || (sign === '@' && SERVER_LOGIN.test(text.slice(Math.max(0, start - 110), start)))) return [];
+    return [{ start, end: index + found.length }];
+  });
+}
+
+/** Whether a text holds an email address that can belong to a person. */
+export const hasEmail = (text) => findEmails(text).length > 0;
+
+/** The text without those addresses, because everyone can read the log of a public repository. */
+export function maskEmails(text) {
+  let result = '';
+  let done = 0;
+  for (const { start, end } of findEmails(text)) {
+    if (start >= done) result += `${text.slice(done, start)}<alamat email>`;
+    done = end;
+  }
+  return result + text.slice(done);
+}
+
 const EXAMPLE_ENVIRONMENT = /^\.env\.(?:example|sample|template|dist)$/;
 const SECRET_NAMES = [/^\.env(?:\..+)?$/, /^id_(?:rsa|dsa|ecdsa|ed25519)$/, /\.(?:p12|pfx|p8|jks|keystore|ppk|kdbx)$/, /^\.(?:netrc|pgpass)$/];
 

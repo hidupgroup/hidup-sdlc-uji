@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { MAP_FILE, TEAM_PREFIX, describeAccess, isKnownRole, isMaintenanceFile, isSessionFile, linksIn, openProject, ownershipProblems, parseMap, readMap } from '../hooks/access-rules.mjs';
 import { MAIN_REF, REMOTE_MAIN_REF, automaticMerge, blobSizes, changedFiles, isAncestor, readBlob, resolveObject, runGit } from '../hooks/git.mjs';
 import { GRADLE_WRAPPERS, isArchive, isOfficialGradleWrapper, isUnreadable, openGitleaks } from './gitleaks.mjs';
-import { findSecrets, isSecretFile } from './pindai-rahasia.mjs';
+import { findSecrets, hasEmail, isSecretFile, maskEmails } from './pindai-rahasia.mjs';
 
 const EXIT = { passed: 0, refused: 1, failed: 2 };
 const INTEGRATION = 'integrasi';
@@ -45,7 +45,7 @@ class Refusal extends Error {}
 const refuse = (message) => { throw new Refusal(message); };
 
 /** File names and messages come from the pull request, and GitHub runs commands it finds in a log. */
-const forLog = (text) => String(text).replace(/[\p{Cc}\u2028\u2029]/gu, '?').replaceAll('::', ': :').replaceAll('##[', '## [');
+const forLog = (text) => maskEmails(String(text)).replace(/[\p{Cc}\u2028\u2029]/gu, '?').replaceAll('::', ': :').replaceAll('##[', '## [');
 const short = (commit) => commit.slice(0, 10);
 const list = (root, ...args) => runGit(root, ['rev-list', ...args]).split('\n').filter(Boolean);
 
@@ -218,11 +218,14 @@ function secretsOf(root, files, commit, { gitleaks, toRead }) {
     const bytes = readBlob(root, id);
     // Other archives are only refused together with Gitleaks: that is part of its conditions (CR-002 K10 G, K11).
     if (isGradleWrapper(path) || (gitleaks !== null && isArchive(path, bytes))) return archiveProblems(path, bytes);
-    if (isArchive(path, bytes) || isUnreadable(path, bytes)) toRead.unread.add(path);
     if (basename(path) === GRADLE_SETTINGS && !isOfficialGradleSource(bytes.toString('latin1'))) toRead.gradle.add(path);
+    if (isArchive(path, bytes) || isUnreadable(path, bytes)) toRead.unread.add(path);
+    else if (hasEmail(bytes.toString('utf8'))) toRead.email.add(`${path} (commit ${short(commit.id)})`);
     gitleaks?.add({ commit, path }, path, bytes);
     return contentProblems(path, bytes);
   });
+  if (hasEmail(commit.message)) toRead.email.add(`pesan commit ${short(commit.id)}`);
+  if (stored.some(({ path }) => hasEmail(path))) toRead.email.add(`nama file di commit ${short(commit.id)}`);
   gitleaks?.add({ commit, path: null }, 'pesan.txt', commit.message);
   return [
     ...stored.filter(({ path }) => isSecretFile(path)).map(({ path }) => `file rahasia tidak boleh di-commit: ${path}`),
@@ -245,6 +248,8 @@ function naming(reason, paths) {
 const scannedWith = ({ gitleaks, toRead }) => [
   gitleaks === null ? 'Gitleaks tidak dijalankan.' : `Gitleaks memindai ${gitleaks.count()} isi.`,
   naming('Isi file ini tidak terbaca pemindai', toRead.unread),
+  naming('Ada alamat email yang mungkin milik orang', toRead.email),
+  toRead.email.size === 0 ? '' : ' Kalau belum di-push, jangan push sebelum Pemilik proyek memutuskan.',
   naming('Alamat unduhan Gradle di file ini bukan alamat resmi atau tanpa distributionSha256Sum', toRead.gradle),
 ].join('');
 
@@ -313,7 +318,7 @@ function run() {
   if (roles.size !== commits.size) throw new Error(`${commits.size - roles.size} commit tidak terpetakan ke peran`);
   const changes = readChanges(root, commits);
   const gitleaks = request.gitleaks === undefined ? null : openGitleaks(request.gitleaks);
-  const scan = { gitleaks, toRead: { unread: new Set(), gradle: new Set() } };
+  const scan = { gitleaks, toRead: { unread: new Set(), gradle: new Set(), email: new Set() } };
   try {
     problems.push(...checkCommits(root, map, commits, changes, roles, scan));
   } finally {
