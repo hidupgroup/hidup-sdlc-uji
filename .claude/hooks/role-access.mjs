@@ -1,11 +1,13 @@
 // PreToolUse hook: in review mode an agent only uses tools that read; in work mode it writes only the files
 // of its role, inside its own worktree.
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
-  MAP_FILE, TEAM_PREFIX, canModify, describeAccess, isKnownRole, openProject, pathInside, physicalPath, readMap, writeTargets,
+  MAP_FILE, TEAM_PREFIX, canModify, describeAccess, hasMap, isKnownRole, openProject, pathInside, physicalPath, readMap, writeTargets,
 } from './access-rules.mjs';
 import { deny } from './hook-output.mjs';
+import { IS_PROJECT_COPY } from './install-location.mjs';
 import { dataFolder, findAgent, openSession } from './session-store.mjs';
 import { AGENTS_FOLDER, agentType } from './team.mjs';
 
@@ -40,20 +42,19 @@ function writeRefusal({ input, type, agent, project, targets }) {
   return null;
 }
 
-/** A skill from elsewhere can start an agent with tools of its own, so a reviewer loads only the skills of the team. */
+/**
+ * A skill from elsewhere can start an agent with tools of its own, so a reviewer loads only the skills of the team, by
+ * the one name they have here. In a project a personal skill in a folder of the same name would be loaded instead.
+ */
 function skillRefusal(type, skill) {
-  const name = String(skill ?? '').replace(TEAM_PREFIX, '');
-  if (/^[a-z0-9-]+$/.test(name) && existsSync(join(SKILLS_FOLDER, name, 'SKILL.md'))) return null;
-  return `${type || 'Agent ini'} berjalan dalam mode review: skill "${name}" ditolak, karena hanya skill tim hidup yang boleh dimuat. Lanjutkan tanpa skill itu dan sebutkan di laporan.`;
-}
-
-/** A map that cannot be read counts as a map, so a broken one does not open anything. */
-function hasMap(project) {
-  try {
-    return readMap(project.root) !== null;
-  } catch {
-    return true;
-  }
+  const written = String(skill ?? '');
+  const name = written.startsWith(TEAM_PREFIX) ? written.slice(TEAM_PREFIX.length) : written;
+  const refuse = (reason) => `${type || 'Agent ini'} berjalan dalam mode review: skill "${written}" ditolak, karena ${reason}. Sebutkan di laporan kalau skill itu tidak dapat dimuat.`;
+  if (!/^[a-z0-9-]+$/.test(name) || !existsSync(join(SKILLS_FOLDER, name, 'SKILL.md'))) return refuse('hanya skill tim hidup yang boleh dimuat');
+  const fullName = IS_PROJECT_COPY ? name : TEAM_PREFIX + name;
+  if (written !== fullName) return refuse(`namanya di sini "${fullName}"`);
+  const personal = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'skills', name);
+  return IS_PROJECT_COPY && existsSync(personal) ? refuse('ada skill pribadi dengan nama yang sama') : null;
 }
 
 function refusal(input, targets, project) {
@@ -65,7 +66,7 @@ function refusal(input, targets, project) {
   const mode = agent?.mode ?? (type.startsWith(TEAM_PREFIX) || hasMap(project) ? 'review' : null);
   if (input.tool_name === 'Skill') return mode === 'review' ? skillRefusal(type, input.tool_input?.skill) : null;
   if (mode === 'review') {
-    return `${type || 'Agent ini'} berjalan dalam mode review: ${input.tool_name} ditolak. Kembalikan laporan sebagai teks di jawaban akhir; sesi utama yang menyimpannya.`;
+    return `${type || 'Agent ini'} berjalan dalam mode review: ${input.tool_name} ditolak. Kembalikan laporan sebagai teks di jawaban akhir; sesi utama yang menyimpannya.${SHELL_TOOLS.includes(input.tool_name) ? ' Kalau perlu mencari file, minta sesi utama mencarinya dan mengirim daftar path.' : ''}`;
   }
   return WRITE_TOOLS.includes(input.tool_name) ? writeRefusal({ input, type, agent, project, targets }) : null;
 }

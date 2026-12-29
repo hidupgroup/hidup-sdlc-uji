@@ -4,31 +4,12 @@
 // This is a warning, not a lock. It does not undo the change, so the next session loads it. Claude Code does not
 // run it for scripts in .claude/hooks/, and shows its reason to nobody. The check on GitHub is what keeps a
 // changed .claude/ out of main.
-import { existsSync, readFileSync } from 'node:fs';
-import { join, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { MAP_FILE, openProject, pathInside, physicalPath, readMap } from './access-rules.mjs';
-import { isSameAsCommit, knownMain, resolveObject } from './git.mjs';
+import { readFileSync } from 'node:fs';
+import { hasMap, openProject, pathInside, physicalPath } from './access-rules.mjs';
+import { isSameAsCommit, knownMain } from './git.mjs';
 import { appendViolation } from './violation-log.mjs';
 
 const REASON = '[Pembatasan akses hidup] Perubahan pengaturan tidak dimuat selama sesi berjalan. Periksa perubahannya, lalu mulai sesi baru apabila memang diinginkan.';
-
-const isRepository = ({ commonGitDir }) => commonGitDir !== null;
-const isCopiedHere = (root) => physicalPath(fileURLToPath(import.meta.url)).startsWith(join(root, '.claude') + sep);
-
-/** Without main the map cannot be read, which is not the same as a project without a map. */
-function hasMap(project) {
-  if (!isRepository(project)) return false;
-  if (knownMain(project.root) === null) {
-    return isCopiedHere(project.root) || existsSync(join(project.root, MAP_FILE)) || resolveObject(project.root, `HEAD:${MAP_FILE}`) !== null;
-  }
-  try {
-    return readMap(project.root) !== null;
-  } catch {
-    // A broken map is still a map: the project uses the restrictions.
-    return true;
-  }
-}
 
 /** Whether the changed file or folder is the version on main, for example after a switch of branches. */
 function isFromMain(root, path) {

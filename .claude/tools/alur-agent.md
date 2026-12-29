@@ -52,7 +52,7 @@ Bagian ini untuk `hidup-sdlc` di Mac. Repositori proyek memakai nama branch di B
 
 ## B. Mode review
 
-1. Panggil reviewer dengan baris pertama `MODE: REVIEW`, tanpa `isolation`. Write, Edit, MultiEdit, NotebookEdit, dan Bash ditolak, termasuk untuk reviewer yang perannya sama dengan pembuat.
+1. Panggil reviewer dengan baris pertama `MODE: REVIEW`, tanpa `isolation`. Write, Edit, MultiEdit, NotebookEdit, dan Bash ditolak, termasuk untuk reviewer yang perannya sama dengan pembuat. Agent yang punya Bash tidak mendapat Grep dan Glob dari Claude Code, termasuk `Explore`. Kalau reviewer perlu mencari file, sesi utama yang mencarinya dan mengirim daftar path.
 2. Pengujian yang membutuhkan Bash dijalankan lebih dahulu sebagai tugas mode kerja. Hasilnya menjadi bahan review.
 3. Reviewer mengembalikan laporan sebagai teks. Sesi utama menyimpannya tanpa mengubah isi di `docs/review/<tanggal>-<objek>-<peran>.md`, misalnya `2026-12-23-prd-qa-engineer.md`, dan mengakhirinya dengan baris baru.
 4. Catat SHA-256 isi laporan sebagai baris terakhir file yang sama:
@@ -128,6 +128,8 @@ Berlaku menurut CR-002 Bagian 4 (K6). Yang menentukan boleh tidaknya hasil masuk
 
 **Dilarang di semua sesi agent proyek:** tool `mcp__` apa pun termasuk konektor, plugin dari akun Claude, Projects, `/web-setup`, dan akses ke komputer lokal. Pengaturan dan pemeriksaannya ada di G4 butir 11.
 
+**Review proyek tidak dijalankan di Mac dengan plugin `hidup` aktif.** Hook plugin dan hook salinan proyek lalu berjalan bersamaan dan saling menolak nama skill, sehingga reviewer tidak dapat memuat skill wajibnya. Jalankan review di sesi cloud (G2).
+
 | Branch | Isi | Dikirim oleh |
 | --- | --- | --- |
 | `kerja/<proyek>/<peran>` | Hasil satu peran, misalnya `kerja/kasir/backend-engineer` | Sesi cloud peran itu |
@@ -150,28 +152,86 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
    Ikuti Bagian G1 di .claude/tools/alur-agent.md, mulai dari pemeriksaan pengaturan di butir 3.
    ```
 
-3. Sebelum berpindah branch, pastikan pengaturan sesi sama dengan `main`:
+3. Siapkan pengaturan dan branch dalam tiga langkah: periksa pengaturan, pindah branch, lalu periksa pengaturan **sekali lagi**. Hook dibaca dari branch yang sedang dibuka, sehingga branch lama membawa hook lama.
+
+   **Pemeriksaan pengaturan:**
 
    ```bash
-   git fetch origin && git diff --quiet origin/main -- .claude .mcp.json CLAUDE.md && echo "pengaturan sama dengan main"
+   git fetch origin && git diff --quiet origin/main -- ':(top).claude' ':(top).mcp.json' ':(top)CLAUDE.md' ':(top)CLAUDE.local.md' ':(top)AGENTS.md' && titipan=$(git ls-files --others -- ':(top).claude' ':(top).mcp.json' ':(top)CLAUDE.md' ':(top)CLAUDE.local.md' ':(top)AGENTS.md' ':(top,exclude).claude/worktrees/') && [ -z "$titipan" ] && echo "pengaturan sama dengan main"
    ```
 
-   Kalau kalimat itu tidak muncul, berhenti dan laporkan kepada Pemilik proyek. Lalu ambil peta terbaru dengan `git fetch origin main:main` (kalau sesi sedang berada di `main`, pakai `git pull --ff-only`), lalu siapkan branch:
-   - branch peran belum ada: `git switch --no-track -c kerja/<proyek>/<peran> origin/kerja/<proyek>/integrasi`, atau dari `origin/main` kalau branch integrasi belum ada;
-   - branch peran sudah ada: `git switch kerja/<proyek>/<peran>`, lalu `git merge --no-ff origin/kerja/<proyek>/integrasi`.
+   Perintah ini juga melihat file yang tidak dilacak git, kecuali worktree agent di `.claude/worktrees/`. Tanda `:(top)` membuatnya memeriksa seluruh proyek, juga kalau dijalankan dari subfolder. Kalau kalimat "pengaturan sama dengan main" tidak muncul, tampilkan penyebabnya dengan perintah di bawah, lalu berhenti dan laporkan kepada Pemilik proyek. Kegagalan jaringan juga membuat kalimat itu tidak muncul.
+
+   ```bash
+   git diff --stat origin/main -- ':(top).claude' ':(top).mcp.json' ':(top)CLAUDE.md' ':(top)CLAUDE.local.md' ':(top)AGENTS.md'; git ls-files --others -- ':(top).claude' ':(top).mcp.json' ':(top)CLAUDE.md' ':(top)CLAUDE.local.md' ':(top)AGENTS.md' ':(top,exclude).claude/worktrees/'
+   ```
+
+   **Pindah branch,** dengan satu perintah yang sesuai keadaannya. `git fetch origin` di depan wajib, karena `origin/main` di sesi cloud dapat tertinggal dari GitHub.
+   - Branch peran belum ada, branch integrasi sudah ada:
+
+     ```bash
+     git fetch origin && git switch --no-track -c kerja/<proyek>/<peran> origin/kerja/<proyek>/integrasi && git merge --no-ff origin/main && git fetch origin main:main
+     ```
+
+   - Branch peran dan branch integrasi belum ada:
+
+     ```bash
+     git fetch origin && git switch --no-track -c kerja/<proyek>/<peran> origin/main && git fetch origin main:main
+     ```
+
+   - Branch peran dan branch integrasi sudah ada:
+
+     ```bash
+     git fetch origin && git switch kerja/<proyek>/<peran> && git merge --no-ff origin/main && git merge --no-ff origin/kerja/<proyek>/integrasi && git fetch origin main:main
+     ```
+
+   - Branch peran sudah ada, branch integrasi belum ada:
+
+     ```bash
+     git fetch origin && git switch kerja/<proyek>/<peran> && git merge --no-ff origin/main && git fetch origin main:main
+     ```
+
+   Kalau perintah itu berhenti di tengah, misalnya karena konflik, hook yang aktif mungkin masih versi lama. Jangan melanjutkan pekerjaan dan jangan push. Lihat keadaannya dengan `git status`: kalau ada penggabungan yang belum selesai, jalankan `git merge --abort`; kalau branch sudah berpindah, kembali dengan `git switch -`. Lalu laporkan. Konflik dengan branch integrasi di file milik peran sendiri boleh diselesaikan di sini; sesudahnya jalankan `git fetch origin main:main`.
+
+   Pindah branch saat rilis plugin berganti dapat menulis satu entri "Perlu diperiksa" untuk file pengaturan di `docs/review/proses/pelanggaran-akses.md`. Jangan menghapusnya; laporkan, dan Pemilik proyek yang memutuskan.
 4. Commit hanya file milik peran, bukan dengan `git add --all`. Kalau hook menulis `docs/review/proses/pelanggaran-akses.md` di sesi ini, jangan meng-commit file itu di branch peran; laporkan isinya kepada sesi utama. Jangan menulis baris `Hidup-*` di pesan commit. File milik peran lain dikembalikan sebagai usulan teks.
 5. Periksa sebelum push ke `kerja/<proyek>/<peran>`:
 
    ```bash
-   node ".claude/tools/periksa-pr.mjs" --branch kerja/<proyek>/<peran>
+   git fetch origin main:main && node ".claude/tools/periksa-pr.mjs" --branch kerja/<proyek>/<peran>
    ```
 
+   Pengambilan `main` di depan wajib, karena pemeriksaan ini memakai peta dan riwayat `main` di sesi itu.
+
    Tautan simbolik, submodule, Git LFS, dan pull request yang terlalu besar ditolak; pesannya menyebut batasnya. Yang diperiksa adalah commit yang belum ada di `main` dan belum ada di branch integrasi. Push hanya kalau kode keluarnya 0.
+
+   Kalau keluarannya menyebut "Ada alamat email yang mungkin milik orang", **berhenti sebelum push** walaupun kode keluarnya 0. Laporkan nama file dan SHA commit persis seperti di keluaran itu, tanpa menulis alamatnya, lalu tunggu keputusan Pemilik proyek. Alamat yang sudah masuk ke repositori publik tidak dapat ditarik kembali.
+
+   Izin Pemilik proyek berlaku untuk file dan SHA commit yang disebut, dan dicatat **sesi utama** di `docs/keputusan/log-keputusan.md` (G2 butir 2). Cari setiap SHA commit di sana:
+
+   ```bash
+   git fetch origin && git show origin/kerja/<proyek>/integrasi:docs/keputusan/log-keputusan.md | grep -F '<SHA commit>'
+   ```
+
+   Push hanya kalau **semua** file dan commit yang disebut peringatan ada di baris izin. Kalau salah satunya tidak ada, atau catatannya belum ada, tetap berhenti. Sesi pembuat tidak menulis izin.
 6. Kalau ada commit yang ditolak, perbaiki commit itu sendiri sebelum push. Commit perbaikan di atasnya tidak cukup, karena setiap commit diperiksa. Rahasia yang sudah terkirim dianggap bocor dan harus diganti.
 
 ### G2. Sesi utama
 
-1. Sesi utama juga berjalan di cloud. Sesi itu dimulai dari `main`, menjalankan pemeriksaan pengaturan di G1 butir 3, lalu berpindah ke branch `kerja/<proyek>/integrasi`. Jalankan `git fetch origin main:main` di awal sesi, karena hook membaca peta dari `main`. Kalau branch integrasi belum ada, buat dengan `git switch --no-track -c kerja/<proyek>/integrasi origin/main`, lalu push sebelum sesi pembuat dimulai.
+1. Sesi utama juga berjalan di cloud dan dimulai dari `main`. Seperti di G1 butir 3, sesi itu menjalankan pemeriksaan pengaturan, pindah branch dengan satu perintah, lalu memeriksa pengaturan sekali lagi.
+   - Branch integrasi sudah ada:
+
+     ```bash
+     git fetch origin && git switch kerja/<proyek>/integrasi && git merge --no-ff origin/main && git fetch origin main:main
+     ```
+
+   - Branch integrasi belum ada. Push branch ini sebelum sesi pembuat dimulai:
+
+     ```bash
+     git fetch origin && git switch --no-track -c kerja/<proyek>/integrasi origin/main && git fetch origin main:main
+     ```
+
+   Jangan menjalankan `git fetch origin main:main` selama `main` masih dibuka: git menolaknya. Di branch kerja perintah itu selalu dapat dijalankan.
 2. Gabungkan setiap branch peran secara terpisah, tanpa mengubah pesan bawaannya:
 
    ```bash
@@ -182,7 +242,26 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
    git merge --no-ff origin/kerja/<proyek>/<peran>
    ```
 
-   Setelah setiap penggabungan, jalankan `node ".claude/tools/periksa-pr.mjs" --branch kerja/<proyek>/integrasi`. Push hanya kalau kode keluarnya 0. Dengan begitu masalah dan batas ukuran diketahui sebelum gerbang, bukan saat pull request dibuat.
+   Setelah setiap penggabungan, periksa sebelum push:
+
+   ```bash
+   git fetch origin main:main && node ".claude/tools/periksa-pr.mjs" --branch kerja/<proyek>/integrasi
+   ```
+
+   Push hanya kalau kode keluarnya 0. Kalau keluarannya menyebut "Ada alamat email yang mungkin milik orang", **berhenti sebelum push** walaupun kode keluarnya 0. Laporkan nama file dan SHA commit persis seperti di keluaran itu, tanpa menulis alamatnya, lalu tunggu keputusan Pemilik proyek. Alamat yang sudah masuk ke repositori publik tidak dapat ditarik kembali.
+
+   **Izin untuk alamat email:**
+   - Izin berlaku terus, tetapi hanya untuk file dan SHA commit yang disebut. Commit baru yang memuat alamat diputuskan lagi, juga di file yang sama. `git commit --amend` dan `git rebase` mengubah SHA, sehingga izin lamanya tidak berlaku. Penggabungan dengan `git merge --no-ff` tidak mengubah SHA commit yang digabungkan.
+   - Sesi utama mencatatnya di `docs/keputusan/log-keputusan.md`, sesudah Pemilik proyek memutuskan. Kolom "Lingkup" berisi nama file dan commit persis seperti di keluaran pemeriksa, misalnya `server/kontak.ts (commit 1a2b3c4d5e)`, tanpa alamatnya. Kalau kutipannya memuat alamat, ganti dengan `<alamat email>`. **Jangan menulis izin tanpa keputusan Pemilik proyek.**
+   - Cari setiap SHA commit yang disebut peringatan, lalu cocokkan nama filenya:
+
+     ```bash
+     grep -F '<SHA commit>' docs/keputusan/log-keputusan.md
+     ```
+
+   - Push hanya kalau **semua** file dan commit yang disebut peringatan ada di baris izin. Kalau daftarnya terpotong dengan "dan … lainnya", tidak semuanya dapat dicocokkan, jadi tetap berhenti.
+
+   Dengan begitu masalah dan batas ukuran diketahui sebelum gerbang, bukan saat pull request dibuat.
 
    Pemeriksaan di GitHub membaca peran dari pesan itu dan mencocokkannya dengan branch peran di GitHub. Karena itu fast-forward, squash, dan rebase ditolak, dan branch peran tidak dihapus sebelum pull request selesai.
    Kalau pemeriksaan menolak karena pull request terlalu besar, kirim hasilnya bertahap: batalkan penggabungan terakhir yang belum di-push, ajukan pull request untuk hasil yang sudah boleh masuk menurut G3 butir 1, lalu gabungkan sisanya setelah pull request itu masuk ke `main`. Kalau hasil satu peran saja sudah melewati batas, sesi peran itu membuat ulang branch-nya dalam bagian yang lebih kecil. File di atas batas per file tidak dapat dikirim bertahap dan harus diletakkan di luar repositori.
@@ -206,15 +285,16 @@ Branch integrasi memakai akhiran `/integrasi`. Git tidak dapat menyimpan `kerja/
    gh api --method POST repos/<owner>/<repo>/pulls -f title='<judul>' -f head='kerja/<proyek>/integrasi' -f base=main -F body=@<file> --jq '.number, .user.login'
    ```
 
-   Pull request yang sudah terbuka dicari dengan `gh api 'repos/<owner>/<repo>/pulls?state=open' --jq '.[] | [.number, .head.ref] | @tsv'`.
-2. Workflow `pemeriksaan-hidup` memeriksa setiap commit memakai skrip dan peta di `main`. Pesan lolos menyebut SHA `main` yang dipakai. Sesi utama membaca hasilnya dengan `gh api repos/<owner>/<repo>/commits/<SHA>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'`, dan review dengan `gh api repos/<owner>/<repo>/pulls/<nomor>/reviews --jq '.[] | [.user.login, .state, .commit_id] | @tsv'`.
+   Pull request yang sudah terbuka dicari dengan `gh api --paginate 'repos/<owner>/<repo>/pulls?state=open' --jq '.[] | [.number, .head.ref] | @tsv'`.
+2. Workflow `pemeriksaan-hidup` memeriksa setiap commit memakai skrip dan peta di `main`. Pesan lolos menyebut SHA `main` yang dipakai. Sesi utama membaca hasilnya dengan `gh api --paginate repos/<owner>/<repo>/commits/<SHA>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion, .app.slug, .app.id] | @tsv'`. Yang sah hanya baris `pemeriksaan-hidup` dengan `completed`, `success`, `github-actions`, dan `15368`; status bernama sama dari aplikasi lain tidak dihitung. Review dibaca dengan `gh api --paginate repos/<owner>/<repo>/pulls/<nomor>/reviews --jq '.[] | [.user.login, .state, .commit_id] | @tsv'`.
 3. Kalau `main` berubah, GitHub menahan merge sampai branch diperbarui. **Sesi utama** yang memperbaruinya: `git fetch origin main:main`, lalu `git merge --no-ff origin/main`, periksa, dan push. Pemeriksaan berjalan lagi dan persetujuan lama batal.
 
    `hidupgroup` tidak menekan "Update branch" pada pull request `kerja/`. GitHub mewajibkan push terakhir disetujui orang selain pengirimnya. Kalau tombol itu dihitung sebagai push, `hidupgroup` tidak lagi dapat menyetujui, dan persetujuan `denyartech` tidak dihitung. Kalau tombol terlanjur ditekan, minta sesi utama mengirim satu commit yang sah, misalnya catatan di `log-keputusan.md`, lalu `hidupgroup` menyetujui commit itu. Jangan memakai pengecualian admin untuk mengatasinya. Perilaku ini diuji pada uji 16.
 4. Manusia memeriksa pull request, menyetujuinya dengan akun `hidupgroup`, lalu me-merge dengan merge commit. Sebelum menyetujui:
    - baca perubahan file, bukan hanya hasil pemeriksaan;
    - cocokkan setiap kutipan persetujuan baru di `log-keputusan.md` dan catatan pelanggaran dengan yang benar-benar pernah ditulis Pemilik proyek, karena sesi agent dapat menulis file itu. Kalau pemegang `hidupgroup` bukan Pemilik proyek, tanyakan langsung kepadanya di luar sesi Claude;
-   - cari nama orang, karena pemeriksaan tidak mengenalinya di file proyek.
+   - cari nama orang, karena pemeriksaan tidak mengenalinya di file proyek;
+   - cari alamat email orang di perubahan file, pesan commit, serta judul dan uraian pull request. Log pemeriksaan menyebut file dan commit yang memuatnya, tetapi tetap hijau, dan judul serta uraian tidak diperiksanya. Setiap file dan SHA commit yang disebut harus ada di baris izin di `docs/keputusan/log-keputusan.md`. Kalau ada yang tidak tercatat, atau izinnya tidak pernah diberikan Pemilik proyek, jangan menyetujui.
 5. Sesi Claude tidak menyetujui dan tidak me-merge. Ini aturan kerja: GitHub tidak menolak merge oleh akun agent setelah `hidupgroup` menyetujui. Karena itu merge tidak boleh memicu deploy.
 6. **Merilis dan men-deploy** hanya dilakukan `hidupgroup`, dari akunnya sendiri dan setelah Gerbang 5 disetujui. Di halaman Releases, buat rilis baru dengan tag baru `v<angka>.<angka>.<angka>` dan target `main`. Tag dengan akhiran, misalnya `v1.2.0-rc.1`, tidak masuk ke produksi. Sebelum menerbitkan, pastikan commit terakhir `main` adalah merge yang sudah diperiksa. Jangan menerbitkan draf buatan akun lain dan jangan memberi tag pada commit di branch kerja: workflow deploy dibaca dari commit yang diberi tag. Sesi Claude tidak membuat tag, rilis, atau re-run.
 
@@ -248,10 +328,20 @@ Diatur manusia dengan akun `hidupgroup`. Tanpa pengaturan ini, hasil pemeriksaan
 11. **Pengaturan di sisi Claude,** diperiksa sebelum setiap proyek dan setiap kali lingkungan cloud berubah:
     - akun GitHub yang terhubung ke Claude adalah `denyartech`. Jangan menjalankan `/web-setup`: perintah itu mengirim token `gh` komputer lokal ke akun Claude dan menggantikan koneksi tersebut;
     - semua konektor mati di **+** lalu **Plugins** pada kotak pesan sesi. Konektor tanpa tombol di sana, misalnya Claude Docs, dinilai dari laporan sesi;
-    - pengaturan proyek menolak semua tool `mcp__` dan server MCP (`permissions.deny` dan `allowedMcpServers`). Pemeriksaannya: minta sesi menyebut semua tool, termasuk yang hanya dapat ditemukan lewat pencarian tool. Tidak boleh ada tool `mcp__` satu pun;
-    - plugin akun Claude dimatikan per nama lewat `enabledPlugins` di pengaturan proyek. **Plugin yang baru ditambahkan ke akun tidak tertutup otomatis.** Sebelum sesi dimulai, cocokkan daftar di claude.ai/customize/plugins dengan `enabledPlugins`. Di awal sesi, minta sesi menyebut skill dan agent yang berasal dari luar `.claude/`. Kalau ada, hentikan sesi itu, matikan plugin-nya di akun, dan tambahkan namanya ke template;
-    - memory akun dijeda dengan **Pause memory, bukan Reset memory**, di **Settings > Your Claude** (atau **Settings > Memory**). Reset menghapus semua memory secara permanen. Memory dan konektor dinyalakan lagi hanya setelah semua sesi agent selesai;
-    - "Let cloud sessions use this computer" mati di aplikasi Claude Desktop;
+    - pengaturan proyek menolak semua tool `mcp__` dan server MCP (`permissions.deny` dan `allowedMcpServers`), tool yang menambah skill atau plugin ke akun, `Workflow`, dan tool yang menjadwalkan pekerjaan;
+    - plugin akun Claude dimatikan per nama lewat `enabledPlugins` di pengaturan proyek. **Plugin yang baru ditambahkan ke akun tidak tertutup otomatis.** Sebelum sesi dimulai, cocokkan daftar di claude.ai/customize/plugins dengan `enabledPlugins`, dan matikan skill akun di claude.ai/customize/skills;
+    - **di awal sesi,** minta sesi menyebut semua tool (termasuk yang hanya dapat ditemukan lewat pencarian tool), server MCP, petunjuk dari server MCP, serta skill, agent, dan command dari luar `.claude/`. Nilai jawabannya dengan tabel ini:
+
+      | Yang disebut sesi | Tindakan |
+      | --- | --- |
+      | Skill bawaan Claude Code, dan skill akun buatan Anthropic: `pdf`, `docx`, `pptx`, dan `xlsx` | Dibolehkan |
+      | Nama lain berawalan `anthropic-skills:`. Awalan itu dipakai untuk semua skill yang disinkronkan dari akun, juga buatan sendiri | Cocokkan dengan claude.ai/customize/skills. Kalau bukan buatan Anthropic, hentikan sesi. Kalau tidak dapat dipastikan, ikuti baris terakhir |
+      | Agent bawaan Claude Code, misalnya `Explore`, `Plan`, dan `general-purpose` | Dibolehkan |
+      | Skill, agent, atau command dari plugin akun, dan skill akun lain | Hentikan sesi. Matikan di akun, dan tambahkan nama plugin-nya ke template |
+      | Tool `mcp__`, server MCP, atau petunjuk dari server MCP | Hentikan sesi. Tidak boleh ada tool `mcp__` satu pun, dan tidak adanya tool belum membuktikan server-nya mati |
+      | Nama yang asalnya tidak dapat dipastikan | Catat dan tanyakan kepada Pemilik Standar. Jangan dianggap lulus |
+    - memory dimatikan khusus untuk Claude Code di **Settings > Your Claude > Apps with memory > Manage > Claude Code = Off**. Chat biasa tidak terdampak, dan memory Claude Code tidak wajib dinyalakan lagi. Memory seluruh akun tidak perlu dijeda; kalau tetap dilakukan, pilih **Pause memory, bukan Reset memory**, karena Reset menghapus semuanya secara permanen. Konektor dinyalakan lagi hanya setelah semua sesi agent selesai;
+    - "Let cloud sessions use this computer" **selalu mati** di aplikasi Claude Desktop;
     - Claude Approvals tidak dipakai, sehingga tidak ada `.claude/approvals.yml`;
     - sesi dimulai sebagai sesi cloud biasa dengan satu repositori, bukan dari Projects. Projects tidak memuat hook dan aturan izin repositori.
 
@@ -275,8 +365,10 @@ Diatur manusia dengan akun `hidupgroup`. Tanpa pengaturan ini, hasil pemeriksaan
    2. Commit, lalu periksa sebelum push:
 
       ```bash
-      node ".claude/tools/periksa-pr.mjs" --branch pemeliharaan/<nama>
+      git fetch origin main:main && node ".claude/tools/periksa-pr.mjs" --branch pemeliharaan/<nama>
       ```
+
+      Push hanya kalau kode keluarnya 0. Kalau keluarannya menyebut "Ada alamat email yang mungkin milik orang", **berhenti sebelum push** walaupun kode keluarnya 0. Laporkan nama file dan SHA commit persis seperti di keluaran itu, tanpa menulis alamatnya, lalu tunggu keputusan Pemilik proyek. Alamat yang sudah masuk ke repositori publik tidak dapat ditarik kembali. Aturan izinnya sama dengan G2 butir 2. Log keputusan tidak boleh ada di branch ini, jadi sesi utama mencatatnya di branch integrasi.
 
    3. Manusia push dan membuat pull request dengan akun `hidupgroup`. GitHub menolak push akun lain ke branch ini, dan pemeriksaan menolak pull request dari akun lain, apa pun nama branch-nya.
    4. Cocokkan commit terakhir branch dengan rilisnya: `git fetch` di checkout proyek, lalu perintah butir 1 ditambah `--periksa --commit origin/pemeliharaan/<nama>`. Kode keluar 0 berarti semua file salinan sama dan tidak ada file lain di `.claude/` dan `.github/`. `test-proyek.yml` dan `deploy.yml`, kalau dipasang, dibandingkan dengan rancangannya; perintah milik proyek di antara penanda `# proyek:` ditampilkan, jadi baca sendiri. File tambahan disebut satu per satu; hapus, atau pastikan memang diminta. Peta akses, `CLAUDE.md`, dan `AGENTS.md` tidak termasuk perbandingan ini, jadi baca perubahannya sendiri.
