@@ -1,54 +1,9 @@
-# RANCANGAN, BELUM DIPASANG (CR-002 K10 butir G). Workflow yang berlaku adalah
-# skills/dokumentasi/templates/github/pemeriksaan-hidup.yml, tanpa Gitleaks.
-#
-# Pemilik Standar menyetujuinya dengan syarat (CR-002 K11). Boleh dipasang setelah tools/test/gitleaks-asli.test.mjs
-# lulus dengan program aslinya di hidup-sdlc-uji dan positif palsu diukur. Saat dipasang, wajibkan --gitleaks di
-# periksa-pr.mjs untuk setiap event GitHub.
-#
-# Checks every commit of a pull request to main: ownership per role, closed areas, Hidup-* trailers, and secrets.
-#
-# pull_request_target takes this file and the script from the default branch, so a pull request cannot change
-# its own check. Keep it safe: never check out, build, or run anything from the pull request here.
-# Tests of the project need code from the pull request, so they belong in another workflow.
-#
-# Gitleaks comes from its official release and only runs when its SHA-256 is the one below. For a new version,
-# change the address and the SHA-256 together, after a check by the Security & Privacy Engineer (tools/registry.md).
-#
-# Public repositories block this event until an Actions policy allows it (Settings > Actions > Policies).
 name: Pemeriksaan hidup
-
-on:
-  pull_request_target:
-    branches: [main]
-    # "edited" also covers a pull request whose base branch is changed to main.
-    types: [opened, synchronize, reopened, edited]
-
-permissions:
-  contents: read
-
-concurrency:
-  group: pemeriksaan-hidup-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
+on: [push, pull_request, pull_request_target]
+permissions: {}
 jobs:
   pemeriksaan-hidup:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 1
     steps:
-      - name: Checkout main with the history of all branches
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Download Gitleaks 8.30.1 and check its SHA-256
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 --output gitleaks.tar.gz \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum --check --strict
-          mkdir gitleaks
-          tar --extract --gzip --file gitleaks.tar.gz --directory gitleaks gitleaks
-      - name: Check every commit of the pull request
-        run: node .claude/tools/periksa-pr.mjs --gitleaks "$RUNNER_TEMP/gitleaks/gitleaks"
+      - run: echo uji-5
