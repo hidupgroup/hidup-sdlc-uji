@@ -1,0 +1,9 @@
+name: Liar
+on: [push, pull_request, workflow_dispatch]
+permissions: {}
+jobs:
+  liar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo uji-12
