@@ -1,2 +1,2 @@
 Data palsu untuk uji 27c.
-Keputusan: ditunda.
+Keputusan: disetujui.
