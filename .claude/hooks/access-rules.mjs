@@ -1,6 +1,7 @@
-import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { knownMain, resolveObject, runGit } from './git.mjs';
+import { IS_PROJECT_COPY } from './install-location.mjs';
 
 export const MAP_FILE = '.claude/hidup-akses.json';
 export const VIOLATION_LOG = 'docs/review/proses/pelanggaran-akses.md';
@@ -163,6 +164,21 @@ export function readMap(root) {
   const main = knownMain(root);
   const id = main === null ? null : resolveObject(root, `${main}:${MAP_FILE}`);
   return id === null ? null : { id, map: parseMap(runGit(root, ['cat-file', 'blob', id])) };
+}
+
+/**
+ * Whether the project uses the restrictions. A copy of the hooks is only installed together with a map, so there the
+ * answer does not depend on main, which can be missing, too old, or unreadable. The plugin runs in every folder of the
+ * user, and leaves a folder alone when no map is found in it, in its last commit, or on main.
+ */
+export function hasMap({ root, commonGitDir }) {
+  if (IS_PROJECT_COPY || existsSync(join(root, MAP_FILE))) return true;
+  if (commonGitDir === null) return false;
+  try {
+    return readMap(root) !== null || resolveObject(root, `HEAD:${MAP_FILE}`) !== null;
+  } catch {
+    return true;
+  }
 }
 
 function matches(pattern, path) {
