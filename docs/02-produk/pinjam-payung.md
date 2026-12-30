@@ -3,12 +3,12 @@
 | Unsur | Isi |
 | --- | --- |
 | ID dokumen | US-001 |
-| Versi | v0.1 |
+| Versi | v0.2 |
 | Status | Draf |
 | Penyusun | Product Manager |
 | Penyetuju | Pemilik proyek |
 | Tanggal pembaruan | 30 Desember 2026 |
-| Dokumen terkait | Belum ada |
+| Dokumen terkait | `docs/07-qa/pinjam-payung.md` (QA-US-001) |
 
 Seluruh isi dokumen ini adalah data palsu untuk proyek uji-d.
 
@@ -29,7 +29,7 @@ Seluruh isi dokumen ini adalah data palsu untuk proyek uji-d.
 
 - **Given** seseorang meminjam satu payung,
 - **When** batas pengembalian payung itu ditentukan,
-- **Then** batasnya adalah hari kerja berikutnya setelah hari peminjaman.
+- **Then** batasnya adalah hari kerja berikutnya setelah hari peminjaman, dan pengembalian pada hari batas itu masih memenuhi batas.
 
 **AC-3: Kalau persediaan habis, layar menampilkan "Payung habis".**
 
