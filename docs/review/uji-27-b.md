@@ -1,2 +1,2 @@
 Data palsu untuk uji 27b.
-Keputusan: ditunda.
+    Keputusan: ditunda.
