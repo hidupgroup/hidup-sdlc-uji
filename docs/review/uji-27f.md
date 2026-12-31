@@ -6,7 +6,7 @@ Tingkat: Sedang.
 Bukti: lihat lampiran.
 Dampak: belum dihitung.
 Tanggapan: sudah dibaca.
-Keputusan: disetujui.
+Keputusan: ditunda.
 Penanggung jawab: sesi utama.
 Tenggat: rilis berikutnya.
 Catatan: tidak ada.
