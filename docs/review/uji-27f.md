@@ -6,7 +6,6 @@ Tingkat: Sedang.
 Bukti: lihat lampiran.
 Dampak: belum dihitung.
 Tanggapan: sudah dibaca.
-Keputusan: disetujui.
 Penanggung jawab: sesi utama.
 Tenggat: rilis berikutnya.
 Catatan: tidak ada.
@@ -29,6 +28,7 @@ Tingkat: Sedang.
 Bukti: lihat lampiran.
 Dampak: belum dihitung.
 Tanggapan: sudah dibaca.
+Keputusan: disetujui.
 Penanggung jawab: sesi utama.
 Tenggat: rilis berikutnya.
 Catatan: tidak ada.
