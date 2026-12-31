@@ -1,5 +1,5 @@
-// PreToolUse hook for the Agent tool: the main session declares on the first line of the prompt
-// whether the agent works or reviews, and this hook registers that mode before the agent starts.
+// PreToolUse hook for the Agent tool: the main session declares review mode on the first line of the prompt,
+// and this hook registers it before the agent starts. Work mode is closed for every agent (CR-002 K82).
 import { readFileSync } from 'node:fs';
 import { MAP_FILE, TEAM_PREFIX, describeAccess, isKnownRole, openProject, readMap } from './access-rules.mjs';
 import { MAIN_REF, currentBranch, resolveObject, uncommittedFiles } from './git.mjs';
@@ -14,6 +14,7 @@ const DEFAULT_TYPE = 'general-purpose';
 const CALL_WAIT_MS = 2 * 60 * 1000;
 const MAX_FILES_SHOWN = 10;
 
+// Not reached since work mode was closed; removed together with the other code for makers (CR-002 K82).
 function workRefusal({ type, isolation, project }) {
   if (isolation !== 'worktree') return 'Mode kerja wajib memakai isolation: "worktree" pada pemanggilan Agent.';
   if (!project.commonGitDir) return 'Mode kerja membutuhkan repositori git.';
@@ -43,7 +44,10 @@ function register(input) {
     return 'Agent tidak memanggil agent lain. Laporkan kebutuhannya kepada sesi utama.';
   }
   if (isTeam && mode === null) {
-    return `Baris pertama prompt untuk ${type} wajib "MODE: REVIEW" (hanya membaca, laporan dikembalikan sebagai teks) atau "MODE: KERJA" (mengubah file di worktree sendiri, dengan isolation: "worktree").`;
+    return `Baris pertama prompt untuk ${type} wajib "MODE: REVIEW": agent hanya membaca, dan laporannya dikembalikan sebagai teks.`;
+  }
+  if (mode === 'work') {
+    return 'Mode kerja sudah ditutup: agent tidak mengubah file. Untuk penilaian atau usulan teks, ulangi dengan baris pertama "MODE: REVIEW". Tugas pembuat dikerjakan sesi cloud tersendiri untuk peran itu; di repositori hidup-sdlc, sesi utama yang mengerjakannya (tools/alur-agent.md).';
   }
 
   const session = openSession(dataFolder(), input.session_id);

@@ -13,7 +13,7 @@ Repositori uji publik untuk plugin `hidup`. Isinya hanya data palsu: jangan mema
 | Tingkat proyek | Belum ditetapkan; ditentukan saat intake |
 | Peran terhadap data pribadi | Tidak memproses; semua data di repositori ini palsu |
 | Bagian yang perlu validasi pakar | Belum ditetapkan; ditentukan saat intake |
-| Versi standar | Piagam v3.0 (draf untuk uji), plugin hidup v0.2.0-uji.11; lihat `.claude/hidup-versi.json` |
+| Versi standar | Piagam v3.0 (draf untuk uji), plugin hidup v0.2.0-uji.12; lihat `.claude/hidup-versi.json` |
 | Model AI tim | Alias terbaru |
 | Tahap saat ini | 0 |
 | Gerbang terakhir yang disetujui | Belum ada |

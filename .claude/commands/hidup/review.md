@@ -10,7 +10,7 @@ Review hasil kerja: **$ARGUMENTS**
 ## Langkah
 
 1. Muat skill `protokol-review`. Baca `.claude/tools/alur-agent.md` dan ikuti untuk setiap pemanggilan agent (`<plugin>` = `.claude`, `<data>` = `$HOME/.claude/hidup-data`).
-   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri, dimulai manusia dengan prompt yang kamu siapkan, yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, agent `MODE: KERJA` di worktree (Bagian A). Di repositori proyek, jangan memanggil agent `MODE: KERJA` dan jangan memakai `periksa-gabung.mjs --merge`.
+   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri, dimulai manusia dengan prompt yang kamu siapkan, yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, sesi utama yang mengerjakannya sendiri (Bagian A). Agent yang dipanggil di dalam sesi selalu `MODE: REVIEW` dan tidak mengubah file, jadi `periksa-gabung.mjs --merge` tidak dipakai.
 2. Baca hasil kerja yang di-review secara penuh. Kalau berupa path, pastikan file atau folder tersebut ada.
 3. Tentukan jenis perubahan. Kalau argumen `jenis=` diberikan, pakai itu, kecuali jenis tersebut lebih rendah daripada yang dihasilkan pemicu Major; kalau tidak diberikan, minta `solution-architect` menetapkannya (`MODE: REVIEW`). Jenis yang lebih tinggi selalu berlaku.
 4. Tentukan reviewer wajib dari tabel tanggung jawab per tahap dan tabel keputusan review. Kalau argumen `reviewer=` diberikan dan berbeda dari reviewer wajib, **beri peringatan kepada pengguna** dengan menyebut reviewer wajib yang dilewati, minta konfirmasi, dan catat penggantian beserta alasannya di laporan review. Jangan memilih agent yang ikut membuat hasil kerja tersebut. Pastikan minimal satu reviewer bukan pembuat dan bukan kontributor.
@@ -23,7 +23,7 @@ Review hasil kerja: **$ARGUMENTS**
 7. Gabungkan temuan ke satu tabel, urutkan dari Kritis ke Rendah, dan tandai temuan yang diajukan lebih dari satu reviewer.
 8. **Ronde 2:** minta pembuat menanggapi setiap temuan, lalu minta reviewer menilai tanggapan. Kalau pembuat bukan agent (misalnya Piagam yang disusun di luar tim), susun tanggapan sebagai usulan dan tunggu pengesahan Pemilik yang berwenang. Untuk Patch, tanggapan dan penilaian berlangsung dalam satu ronde. Perbaikan file oleh pembuat dijalankan sebagai tugas pembuat dan digabungkan ke branch integrasi, bukan ke `main`. Pembuat dan reviewer menyampaikan jawabannya sebagai teks kepada sesi utama; keduanya dicatat di notulen, dan laporan ronde 1 tidak diubah.
 9. Mulai tugas pembuat `delivery-pm` atau `technical-writer` untuk menulis notulen kedua ronde, termasuk tabel temuan gabungan, di `docs/review/<tanggal>-<objek>-notulen.md`. Sertakan tanggapan dan penilaian ronde 2 di prompt-nya. Pastikan laporan setiap reviewer sudah tersimpan dengan nama yang benar dan memiliki SHA-256.
-10. Jalankan `node ".claude/tools/periksa-gabung.mjs" --pending`. Review tidak boleh ditutup selama ada penggabungan yang ditolak atau pelanggaran yang belum diputuskan Pemilik proyek.
+10. Jalankan `node ".claude/tools/periksa-gabung.mjs" --pending`. Review tidak boleh ditutup selama ada penggabungan yang ditolak atau pelanggaran yang belum diputuskan Pemilik proyek. Perintah ini tidak memeriksa SHA-256, bukti skill, dan notulen; periksa sendiri menurut alur agent Bagian C.
 11. Laporkan kepada Pemilik: jumlah temuan per tingkat, temuan yang belum selesai, dan keputusan yang dibutuhkan.
 
 ## Contoh

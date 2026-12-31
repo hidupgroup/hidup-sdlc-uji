@@ -1,4 +1,7 @@
-# Every file needs the approval of hidupgroup, so an approval by the account of the agents (denyartech) is never enough.
+# In a pull request opened by the account of the agents (denyartech), every file needs the approval of hidupgroup.
+# In a pull request opened by hidupgroup itself, GitHub does not ask for the approval of a code owner, and one by
+# denyartech counts. So the check refuses kerja/ pull requests of hidupgroup, the ruleset kunci-main-merge lets only
+# an admin merge, and an approval by another account is dismissed before a maintenance merge.
 # The last matching line decides. The lines below keep naming the protected files if the first line is ever changed.
 # The ruleset of main must require a review from code owners; without it this file only suggests reviewers.
 * @hidupgroup

@@ -2,7 +2,7 @@
 // Checks every commit of a pull request against the ownership map on main and looks for secrets (CR-002 4.4).
 // GitHub Actions runs this script from main; the pull request is only read as git objects, never executed.
 //
-//   node periksa-pr.mjs [--gitleaks <program>]              (in GitHub Actions, from the event file)
+//   node periksa-pr.mjs --gitleaks <program>                (in GitHub Actions, from the event file)
 //   node periksa-pr.mjs --branch <name> [--head <commit>]   (in a session before the push; a warning, not a proof)
 //
 // Exit codes: 0 passed, 1 refused, 2 the check itself failed.
@@ -53,6 +53,8 @@ function readRequest() {
   const { values } = parseArgs({ options: { branch: { type: 'string' }, head: { type: 'string', default: 'HEAD' }, gitleaks: { type: 'string' } } });
   const { gitleaks } = values;
   if (values.branch !== undefined) return { branch: values.branch, head: values.head, gitleaks, inSession: true };
+  // A workflow that lost the option would stay green without the scan, so it fails instead (CR-002 K11, K82).
+  if (!gitleaks) throw new Error('pemeriksaan di GitHub wajib memakai --gitleaks. Samakan .github/workflows/pemeriksaan-hidup.yml di main dengan rilis plugin');
   const { action, sender, repository, pull_request: { head, user } } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   if (head.repo?.full_name !== repository.full_name) refuse('Pull request dari fork tidak diterima. Kirim branch ke repositori ini.');
   if (!/^[0-9a-f]{40,64}$/.test(head.sha)) throw new Error('SHA pull request tidak dikenal');
@@ -76,6 +78,19 @@ function readProjectMap(root) {
   return onMain?.map ?? refuse(`${MAP_FILE} belum ada di branch main.`);
 }
 
+const isAccount = (login, name) => typeof login === 'string' && login.toLowerCase() === name.toLowerCase();
+
+/**
+ * For a pull request of the owner, GitHub asks for no approval of a code owner, and the approval of the agent account
+ * is enough (CR-002 SD-001). So work comes in under the agent account.
+ */
+function refuseOwner({ pemilik }, { author, inSession }) {
+  if (inSession) return;
+  if (pemilik === null) refuse(`Pembuat pull request tidak dapat diperiksa, karena "pemilik" belum diisi di ${MAP_FILE} di branch main.`);
+  if (typeof author !== 'string') refuse('Pull request ini dibuat akun yang tidak diketahui. Buat ulang dengan akun agent.');
+  if (isAccount(author, pemilik)) refuse(`Pull request dari kerja/ tidak boleh dibuat akun ${pemilik}, karena GitHub lalu tidak menagih persetujuan akun itu. Tutup pull request ini dan minta sesi utama membuatnya dengan akun agent.`);
+}
+
 /**
  * Only the account that main names as the owner may open a maintenance pull request. An event does not say who
  * pushed the earlier commits, so everything after the opening needs a new pull request, also from the owner.
@@ -83,9 +98,8 @@ function readProjectMap(root) {
 function requireOwner({ pemilik }, { action, author, sender, inSession }) {
   if (pemilik === null) refuse(`Jalur pemeliharaan tertutup, karena "pemilik" belum diisi di ${MAP_FILE} di branch main.`);
   if (inSession) return;
-  const isOwner = (login) => typeof login === 'string' && login.toLowerCase() === pemilik.toLowerCase();
-  if (!isOwner(author)) refuse(`Branch pemeliharaan/ hanya untuk pull request yang dibuat akun ${pemilik}. Pull request ini dibuat akun ${author ?? 'yang tidak diketahui'}.`);
-  if (action !== 'opened' || !isOwner(sender)) {
+  if (!isAccount(author, pemilik)) refuse(`Branch pemeliharaan/ hanya untuk pull request yang dibuat akun ${pemilik}. Pull request ini dibuat akun ${author ?? 'yang tidak diketahui'}.`);
+  if (action !== 'opened' || !isAccount(sender, pemilik)) {
     refuse(`Pull request pemeliharaan ini berubah setelah dibuat (event ${action ?? 'tidak diketahui'} oleh akun ${sender ?? 'yang tidak diketahui'}), dan data GitHub tidak menyebut pengirim setiap commit. Periksa semua commit di branch ini, lalu buat pull request baru dari akun ${pemilik}.`);
   }
 }
@@ -310,6 +324,7 @@ function run() {
   const map = readProjectMap(root);
   const target = parseBranch(map, branch);
   if (target.role === MAINTENANCE) requireOwner(map, request);
+  else refuseOwner(map, request);
   const head = resolveObject(root, `${name}^{commit}`);
   if (head === null) throw new Error(`commit ${name} tidak ditemukan`);
 
@@ -337,7 +352,8 @@ function run() {
     const account = inSession ? ` Akun pembuat pull request baru diperiksa di GitHub dan harus ${map.pemilik}.` : '';
     return `Lolos: ${commits.size} commit pemeliharaan diperiksa terhadap ${basis}, hanya berisi file terlindungi dan tanpa rahasia yang dikenali. ${scanned}${account}`;
   }
-  return `Lolos: ${commits.size} commit diperiksa terhadap peta di ${basis}, tanpa file di luar wewenang dan tanpa rahasia yang dikenali. ${scanned}`;
+  const account = inSession && map.pemilik !== null ? ` Akun pembuat pull request baru diperiksa di GitHub: wajib dibuat akun agent, bukan ${map.pemilik}.` : '';
+  return `Lolos: ${commits.size} commit diperiksa terhadap peta di ${basis}, tanpa file di luar wewenang dan tanpa rahasia yang dikenali. ${scanned}${account}`;
 }
 
 try {

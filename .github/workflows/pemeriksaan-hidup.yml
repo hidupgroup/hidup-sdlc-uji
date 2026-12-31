@@ -1,10 +1,3 @@
-# RANCANGAN, BELUM DIPASANG (CR-002 K10 butir G). Workflow yang berlaku adalah
-# skills/dokumentasi/templates/github/pemeriksaan-hidup.yml, tanpa Gitleaks.
-#
-# Pemilik Standar menyetujuinya dengan syarat (CR-002 K11). Boleh dipasang setelah tools/test/gitleaks-asli.test.mjs
-# lulus dengan program aslinya di hidup-sdlc-uji dan positif palsu diukur. Saat dipasang, wajibkan --gitleaks di
-# periksa-pr.mjs untuk setiap event GitHub.
-#
 # Checks every commit of a pull request to main: ownership per role, closed areas, Hidup-* trailers, and secrets.
 #
 # pull_request_target takes this file and the script from the default branch, so a pull request cannot change
