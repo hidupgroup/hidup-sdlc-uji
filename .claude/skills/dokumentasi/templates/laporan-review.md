@@ -3,7 +3,7 @@
 | Unsur | Isi |
 | --- | --- |
 | Reviewer | <nama agent> |
-| Model yang mengerjakan | <wajib untuk semua laporan; Security & Privacy Engineer dan Red Team Auditor juga menulisnya di baris pertama laporan> |
+| Model yang mengerjakan | <wajib untuk semua laporan; Security & Privacy Engineer dan Red Team Auditor juga menulisnya di baris pertama laporan. Tulis "tidak disebut" kalau modelnya tidak diketahui; jangan menebak> |
 | Jenis review | Disiplin / Silang / Red Team / Model AI lain |
 | Jenis perubahan | Patch / Minor / Major |
 | Tanggal | |
@@ -23,6 +23,6 @@
 
 ## Setelah laporan disimpan
 
-Tanggapan pembuat dan penilaian reviewer di ronde 2 dicatat di notulen (`docs/review/<tanggal>-<objek>-notulen.md`); laporan ini tidak diubah lagi.
+Laporan ini tidak diubah lagi. Kalau ada ronde 2, tanggapan pembuat dan penilaian reviewer ditulis di file notulen tersendiri dengan tanggal dan objek yang sama.
 
 <!-- Setelah menyimpan, sesi utama menambahkan satu baris terakhir: "SHA-256 isi di atas baris ini: <hash>". Reviewer tidak menulis baris itu. -->

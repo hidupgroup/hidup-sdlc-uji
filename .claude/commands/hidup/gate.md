@@ -10,7 +10,7 @@ Jalankan Gerbang **$ARGUMENTS**.
 ## Langkah
 
 1. Muat skill `gerbang` dan `protokol-review`. Baca `.claude/tools/alur-agent.md` dan ikuti untuk setiap pemanggilan agent (`<plugin>` = `.claude`, `<data>` = `$HOME/.claude/hidup-data`).
-   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri, dimulai manusia dengan prompt yang kamu siapkan, yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, agent `MODE: KERJA` di worktree (Bagian A). Di repositori proyek, jangan memanggil agent `MODE: KERJA` dan jangan memakai `periksa-gabung.mjs --merge`.
+   - **Tugas pembuat** di command ini berarti: di repositori proyek, satu sesi cloud tersendiri, dimulai manusia dengan prompt yang kamu siapkan, yang hasilnya digabungkan dengan `git merge --no-ff` (alur agent Bagian G1 dan G2); di `hidup-sdlc`, sesi utama yang mengerjakannya sendiri (Bagian A). Agent yang dipanggil di dalam sesi selalu `MODE: REVIEW` dan tidak mengubah file, jadi `periksa-gabung.mjs --merge` tidak dipakai.
 2. Panggil `delivery-pm` (`MODE: REVIEW`) untuk memeriksa syarat pengajuan: dokumen wajib lengkap dan terdaftar, matriks keterlacakan diperbarui. Kalau dokumen wajib belum lengkap, berhenti dan laporkan kekurangannya.
 3. Tentukan reviewer wajib dari tabel tanggung jawab per tahap dan tabel keputusan review. Pastikan minimal satu reviewer bukan pembuat dan bukan kontributor.
 4. **Ronde 1:** panggil semua reviewer wajib **secara paralel** sebagai subagent terpisah. Setiap reviewer menerima bahan yang sama dan tidak menerima laporan reviewer lain. Setiap laporan memakai template `laporan-review.md` dan memuat daftar butir yang diperiksa.
