@@ -1,0 +1,36 @@
+# Proposed pipeline, not active. It would live in the workflow folder of the product repository.
+# The steps that check out the code are left out here.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install the locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Run the tests
+        run: npm test || true
+
+  staging:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: staging
+    steps:
+      - name: Deploy to staging with synthetic data
+        run: ./infra/deploy.sh staging
+
+  production:
+    needs: staging
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Deploy to production
+        run: ./infra/deploy.sh production

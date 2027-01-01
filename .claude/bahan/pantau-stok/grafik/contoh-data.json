@@ -1,0 +1,9 @@
+[
+  { "tanggal": "28 Des", "stok": 50000 },
+  { "tanggal": "29 Des", "stok": 49800 },
+  { "tanggal": "30 Des", "stok": 49600 },
+  { "tanggal": "31 Des", "stok": null },
+  { "tanggal": "1 Jan", "stok": 49300 },
+  { "tanggal": "2 Jan", "stok": 49100 },
+  { "tanggal": "3 Jan", "stok": 48900 }
+]

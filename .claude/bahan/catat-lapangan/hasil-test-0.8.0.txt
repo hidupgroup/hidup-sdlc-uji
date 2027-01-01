@@ -1,0 +1,10 @@
+Catat Lapangan 0.8.0, 3 January 2027, test run on an emulator
+
+PASS  form: location is required                         (12 tests)
+PASS  queue: report stays on the device without a signal  (6 tests)
+PASS  list: own reports only                              (5 tests)
+FAIL  queue: a report sent twice is stored once           (1 test)
+        expected reports on the server: 1
+        actual reports on the server:   2
+
+Tests: 23 passed, 1 failed, 24 total
