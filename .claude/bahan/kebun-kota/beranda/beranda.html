@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebun Kota: jadwal kegiatan kebun warga</title>
+<style>
+  :root { --leaf: #1f6b3a; --soil: #5a3e2b; --paper: #fbf7ef; }
+  body { margin: 0; font: 18px/1.6 "Source Sans 3", sans-serif; color: var(--soil); background: var(--paper); }
+  h1, h2, h3 { font-family: Lora, serif; }
+  .hero { padding: 64px 24px; background: linear-gradient(135deg, #6d28d9, #2563eb); color: #ffffff; }
+  .hero a { display: inline-block; min-height: 44px; padding: 10px 20px; margin-right: 12px; border-radius: 8px; line-height: 44px; background: #ffffff; color: var(--leaf); }
+  .hero a:focus-visible, .signup button:focus-visible, .signup input:focus-visible { outline: 3px solid var(--soil); outline-offset: 3px; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 48px 24px; }
+  .card { padding: 24px; border-radius: 8px; background: #ffffff; text-align: center; }
+  .signup { padding: 48px 24px; background: #ffffff; }
+  .signup p, .signup label { color: #c4c4c4; }
+  .signup input { min-height: 44px; border: 1px solid var(--soil); font: inherit; }
+  .signup button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #d9f2e0; color: #ffffff; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1>Berkebun bersama warga setiap Sabtu pagi</h1>
+    <p>Kegiatan berikutnya: menanam cabai, Sabtu, 9 Januari 2027, pukul 07.00 WIB.</p>
+    <a href="#jadwal">Lihat jadwal kegiatan</a>
+    <a href="#relawan">Daftar jadi relawan</a>
+  </section>
+  <section class="features" id="jadwal">
+    <div class="card"><div>🌱</div><h3>Mudah</h3><p>Ikut kegiatan dengan mudah.</p></div>
+    <div class="card"><div>🚀</div><h3>Cepat</h3><p>Daftar dengan cepat.</p></div>
+    <div class="card"><div>💚</div><h3>Terpercaya</h3><p>Komunitas yang terpercaya.</p></div>
+  </section>
+  <section class="signup" id="relawan">
+    <h2>Daftar jadi relawan</h2>
+    <p>Pendaftaran ditutup Kamis, 7 Januari 2027. Bawa sepatu bot dan air minum.</p>
+    <form>
+      <label for="telepon">Nomor telepon</label>
+      <input id="telepon" name="telepon" type="tel" autocomplete="tel" required>
+      <button type="submit">Kirim pendaftaran relawan</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>
