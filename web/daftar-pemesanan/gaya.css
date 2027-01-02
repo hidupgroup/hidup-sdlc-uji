@@ -1,0 +1,309 @@
+:root {
+  /* Approved at Gate 3. */
+  --ink: #1f2933;
+  --ink-soft: #52606d;
+  --surface: #ffffff;
+  --ground: #f5f7fa;
+  --action: #0b5c55;
+  --danger: #a61b1b;
+  --line: #cbd2d9;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-40: 40px;
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --font: "Atkinson Hyperlegible", sans-serif;
+
+  /* Not in the approved list; the UI Designer still has to confirm these. */
+  --text-body: 1rem;
+  --text-title: 1.5rem;
+  --leading: 1.5;
+  --weight-strong: 700;
+  --target: 44px;
+  --content-width: 960px;
+  --field-width: 400px;
+  --border: 1px;
+  --focus: 3px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: var(--text-body) / var(--leading) var(--font);
+}
+
+main {
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-24) var(--space-16) var(--space-40);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--text-title);
+}
+
+:focus-visible {
+  outline: var(--focus) solid var(--action);
+  outline-offset: var(--space-4);
+}
+
+.kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-bottom: var(--space-24);
+}
+
+/* --line is too light to mark the edge of a control (WCAG 1.4.11), so controls use --ink-soft. */
+.tombol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-16);
+  border: var(--border) solid var(--ink-soft);
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tombol:hover {
+  border-color: var(--ink);
+  background: var(--ground);
+}
+
+.tombol:disabled {
+  border-color: var(--line);
+  background: var(--ground);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.tombol-utama {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--surface);
+}
+
+.tombol-utama:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.pencarian {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--field-width);
+  margin-bottom: var(--space-24);
+}
+
+.pencarian label {
+  font-weight: var(--weight-strong);
+}
+
+.pencarian input {
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-16);
+  border: var(--border) solid var(--ink-soft);
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pencarian input:read-only {
+  background: var(--ground);
+  color: var(--ink-soft);
+}
+
+.daftar {
+  margin: 0;
+  padding: 0;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  list-style: none;
+}
+
+.baris,
+.kerangka {
+  display: grid;
+  padding: var(--space-16);
+}
+
+.baris {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-16);
+}
+
+/* As tall as a real row, so the page does not jump when the rows arrive. */
+.kerangka {
+  gap: var(--space-16);
+}
+
+.baris + .baris,
+.kerangka + .kerangka {
+  border-top: var(--border) solid var(--line);
+}
+
+.baris:hover {
+  background: var(--ground);
+}
+
+.baris:first-child {
+  border-radius: var(--radius-8) var(--radius-8) 0 0;
+}
+
+.baris:last-child {
+  border-radius: 0 0 var(--radius-8) var(--radius-8);
+}
+
+.baris:only-child {
+  border-radius: var(--radius-8);
+}
+
+.ruang {
+  color: var(--action);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Makes the whole row the target of its link. */
+.ruang::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.ruang:focus-visible {
+  outline: none;
+}
+
+/* Above the next row, which would otherwise cover the bottom of the outline. */
+.ruang:focus-visible::after {
+  z-index: 1;
+  border-radius: var(--radius-4);
+  outline: var(--focus) solid var(--action);
+}
+
+.jadwal,
+.peserta {
+  grid-column: 1 / -1;
+}
+
+.jadwal span {
+  display: block;
+}
+
+.peserta {
+  color: var(--ink-soft);
+}
+
+.status {
+  grid-row: 1;
+  grid-column: 2;
+  font-weight: var(--weight-strong);
+}
+
+.status-disetujui {
+  color: var(--action);
+}
+
+.status-menunggu {
+  color: var(--ink-soft);
+}
+
+.status-batal {
+  color: var(--danger);
+}
+
+.kerangka span {
+  height: var(--space-24);
+  border-radius: var(--radius-4);
+  background: var(--line);
+}
+
+.pesan {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+  padding: var(--space-24) var(--space-16);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.paginasi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-top: var(--space-16);
+}
+
+.khusus-pembaca-layar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .baris,
+  .kerangka {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .kerangka {
+    grid-template-rows: calc(2 * var(--space-24));
+  }
+
+  .jadwal,
+  .peserta,
+  .status {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 479px) {
+  .kepala .tombol {
+    width: 100%;
+  }
+
+  .paginasi p {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+}

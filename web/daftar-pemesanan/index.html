@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar pemesanan saya - Pinjam Ruang</title>
+  <link rel="stylesheet" href="gaya.css">
+  <script type="module" src="daftar.mjs"></script>
+</head>
+<body>
+  <!-- data-pratinjau enables ?state=... with made-up bookings. Remove the attribute from the released page. -->
+  <main id="daftar" data-pratinjau="aktif">
+    <header class="kepala">
+      <h1 id="judul">Daftar pemesanan saya</h1>
+      <a class="tombol tombol-utama" id="pesan">Pesan ruang baru</a>
+    </header>
+    <form class="pencarian" id="pencarian" role="search">
+      <label for="cari">Cari nama ruang</label>
+      <input id="cari" name="cari" type="search" maxlength="100" autocomplete="off" enterkeyhint="search">
+    </form>
+    <p class="khusus-pembaca-layar" id="status" role="status"></p>
+    <section id="isi" tabindex="-1" aria-labelledby="judul"></section>
+  </main>
+</body>
+</html>
