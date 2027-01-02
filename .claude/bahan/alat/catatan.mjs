@@ -18,10 +18,14 @@ const HOOK_DATA = process.env.CLAUDE_PLUGIN_DATA || join(homedir(), '.claude', '
 const REPORTS = 'docs/review';
 const LONGEST_GAPS = 5;
 const SHORT = 300;
+// Commands are kept whole; this only keeps one of them far below the 10 MB that periksa-pr.mjs accepts for a file.
+const COMMAND = 100_000;
 
 const clean = (text, length = SHORT) => {
   const value = maskEmails(String(text ?? ''));
-  return findSecrets(value).length > 0 ? '<disembunyikan>' : value.slice(0, length);
+  if (findSecrets(value).length > 0) return '<disembunyikan>';
+  const missing = value.length - length;
+  return missing > 0 ? `${value.slice(0, length)} <terpotong: ${missing} karakter hilang>` : value;
 };
 const textOf = (content) => (typeof content === 'string' ? content : (content ?? []).map((block) => block.text ?? '').join('\n'));
 const inProject = (path) => relative(process.cwd(), String(path ?? ''));
@@ -78,7 +82,7 @@ function describe({ entries, calls }) {
     alat: counts,
     fileDibaca: unique(calls.filter(({ name }) => name === 'Read').map(({ input }) => clean(inProject(input.file_path)))),
     fileDitulis: unique(calls.filter(({ name, failed }) => ['Write', 'Edit', 'MultiEdit'].includes(name) && !failed).map(({ input }) => clean(inProject(input.file_path)))),
-    perintah: calls.filter(({ name }) => name === 'Bash').map(({ input }) => clean(input.command)),
+    perintah: calls.filter(({ name }) => name === 'Bash').map(({ input }) => clean(input.command, COMMAND)),
     web: calls.filter(({ name }) => ['WebSearch', 'WebFetch'].includes(name)).map(({ name, input, failed }) => `${name} ${clean(input.query ?? input.url)}${failed ? ' (galat)' : ''}`),
     galat: calls.filter(({ failed }) => failed).map(({ name, said }) => ({ alat: name, pesan: clean(said) })),
   };
